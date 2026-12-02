@@ -1,5 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { call, formatDate, panelStyle, PRIORITIES, toIso } from "./api";
+import { call, formatDate, PRIORITIES, toIso } from "./api";
+
+function formatValidity(
+  from?: string | null,
+  to?: string | null
+): string {
+  const f = from ? formatDate(from) : "";
+  const t = to ? formatDate(to) : "";
+  if (!f && !t) return "not provided";
+  if (f && !t) return `From ${f}`;
+  if (!f && t) return `Until ${t}`;
+  return `${f} to ${t}`;
+}
 
 /** Weather alert from E-services with its assessments and actions (ESV-03, ESV-04, ESV-05). */
 type WeatherAlert = {
@@ -62,27 +74,42 @@ function WeatherAlertsPanel({ onInterventionsChanged }: { onInterventionsChanged
   };
 
   return (
-    <div style={panelStyle}>
-      <h2>Weather Alerts (E-services)</h2>
-      <p>
-        <label>
-          Show{" "}
+    <section className="panel" aria-labelledby="weather-alerts-heading">
+      <div className="panel-header">
+        <h2 id="weather-alerts-heading">Weather Alerts (E-services)</h2>
+        <p>Assess each alert, then record the action taken on interventions.</p>
+      </div>
+
+      <div className="toolbar">
+        <label className="field">
+          Show
           <select value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="">All alerts</option>
             <option value="Awaiting Review">Awaiting Review</option>
             <option value="Reviewed">Reviewed</option>
           </select>
-        </label>{" "}
-        <button onClick={load}>Refresh</button>
-      </p>
-      {message && <p style={{ color: "green" }}>{message}</p>}
-      {error && <p style={{ color: "red" }}>{error}</p>}
-      {alerts.length === 0 && <p>No weather alerts.</p>}
+        </label>
+        <button type="button" onClick={load}>
+          Refresh
+        </button>
+      </div>
+
+      {message && (
+        <p role="status" className="alert alert-success">
+          {message}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="alert alert-error">
+          {error}
+        </p>
+      )}
+      {alerts.length === 0 && <p className="empty">No weather alerts.</p>}
 
       {alerts.map((alert) => (
         <AlertCard key={alert.id} alert={alert} report={report} />
       ))}
-    </div>
+    </section>
   );
 }
 
@@ -130,37 +157,65 @@ function AlertCard({ alert, report }: { alert: WeatherAlert; report: Reporter })
 
   const needsIds = actionType === "LinkInterventions";
   const needsOne = actionType === "Reschedule" || actionType === "PutOnHold";
+  const reviewed = alert.reviewStatus === "Reviewed";
 
   return (
-    <div style={{ borderTop: "1px solid #888", padding: "12px 0", textAlign: "left" }}>
-      <h3>
-        #{alert.id} {alert.title}{" "}
-        <small>
-          ({alert.severity ?? "severity not provided"}) — {alert.reviewStatus}
-        </small>
-      </h3>
-      <p>{alert.content}</p>
-      <p>
-        <strong>Area:</strong> {alert.affectedArea ?? "not provided"} · <strong>Valid:</strong>{" "}
-        {formatDate(alert.validFrom, "not provided")} → {formatDate(alert.validTo, "not provided")} ·{" "}
-        <strong>E-services ID:</strong> {alert.externalAlertId} · <strong>Received:</strong> {formatDate(alert.receivedAt)}
-      </p>
-      <p>
-        <strong>Linked interventions:</strong>{" "}
-        {alert.linkedInterventionIds.length ? alert.linkedInterventionIds.map((i) => `#${i}`).join(", ") : "none"}
-      </p>
+    <article className="card">
+      <div className="card-top">
+        <h3>
+          #{alert.id} {alert.title}
+        </h3>
+        <span className={`badge ${reviewed ? "badge-accepted" : "badge-pending"}`}>
+          {alert.reviewStatus}
+        </span>
+      </div>
 
-      <details>
-        <summary>History ({alert.assessments.length} assessment(s), {alert.actions.length} action(s))</summary>
+      <p className="card-text">{alert.content}</p>
+
+      <dl className="meta">
+        <div>
+          <dt>Severity</dt>
+          <dd>{alert.severity ?? "not provided"}</dd>
+        </div>
+        <div>
+          <dt>Affected area</dt>
+          <dd>{alert.affectedArea ?? "not provided"}</dd>
+        </div>
+        <div>
+          <dt>Valid</dt>
+          <dd>{formatValidity(alert.validFrom, alert.validTo)}</dd>
+        </div>
+        <div>
+          <dt>E-services ID</dt>
+          <dd>{alert.externalAlertId}</dd>
+        </div>
+        <div>
+          <dt>Received</dt>
+          <dd>{formatDate(alert.receivedAt)}</dd>
+        </div>
+        <div>
+          <dt>Linked interventions</dt>
+          <dd>
+            {alert.linkedInterventionIds.length
+              ? alert.linkedInterventionIds.map((i) => `#${i}`).join(", ")
+              : "none"}
+          </dd>
+        </div>
+      </dl>
+
+      <details className="history">
+        <summary>
+          History ({alert.assessments.length} assessment(s), {alert.actions.length} action(s))
+        </summary>
         <ul>
           {alert.assessments.map((a, i) => (
             <li key={`a${i}`}>
-              {formatDate(a.reviewedAt)} — <strong>{a.decision}</strong> by {a.reviewer}: {a.rationale}
+              {formatDate(a.reviewedAt)} - <strong>{a.decision}</strong> by {a.reviewer}: {a.rationale}
             </li>
           ))}
           {alert.actions.map((a, i) => (
             <li key={`x${i}`}>
-              {formatDate(a.takenAt)} — <strong>{a.type}</strong>
+              {formatDate(a.takenAt)} - <strong>{a.type}</strong>
               {a.interventionIds.length ? ` [${a.interventionIds.map((x) => `#${x}`).join(", ")}]` : ""} by {a.actor}
               {a.notes ? `: ${a.notes}` : ""}
             </li>
@@ -168,55 +223,96 @@ function AlertCard({ alert, report }: { alert: WeatherAlert; report: Reporter })
         </ul>
       </details>
 
-      <p>
-        <strong>Assess:</strong>{" "}
-        <select value={decision} onChange={(e) => setDecision(e.target.value)}>
-          {DECISIONS.map((d) => (
-            <option key={d}>{d}</option>
-          ))}
-        </select>{" "}
-        <input placeholder="Rationale (required)" value={rationale} onChange={(e) => setRationale(e.target.value)} />{" "}
-        <button onClick={assess}>Record assessment</button>{" "}
-        {alert.reviewStatus === "Reviewed" && <button onClick={reopen}>Mark awaiting review</button>}
-      </p>
-
-      <p>
-        <strong>Act:</strong>{" "}
-        <select value={actionType} onChange={(e) => setActionType(e.target.value)}>
-          {ACTIONS.map((a) => (
-            <option key={a.value} value={a.value}>
-              {a.label}
-            </option>
-          ))}
-        </select>{" "}
-        {actionType === "CreateIntervention" && (
-          <select value={priority} onChange={(e) => setPriority(e.target.value)}>
-            {PRIORITIES.map((p) => (
-              <option key={p}>{p}</option>
+      <div className="actions">
+        <span className="actions-label">Assess</span>
+        <label className="field">
+          Decision
+          <select value={decision} onChange={(e) => setDecision(e.target.value)}>
+            {DECISIONS.map((d) => (
+              <option key={d}>{d}</option>
             ))}
           </select>
-        )}{" "}
-        {(needsIds || needsOne) && (
+        </label>
+        <label className="field grow">
+          Rationale *
           <input
-            placeholder={needsIds ? "Intervention IDs, e.g. 1, 2" : "Linked intervention ID"}
-            value={ids}
-            onChange={(e) => setIds(e.target.value)}
+            placeholder="Rationale (required)"
+            value={rationale}
+            onChange={(e) => setRationale(e.target.value)}
           />
-        )}{" "}
+        </label>
+        <button type="button" className="btn-primary" onClick={assess}>
+          Record assessment
+        </button>
+        {reviewed && (
+          <button type="button" onClick={reopen}>
+            Mark awaiting review
+          </button>
+        )}
+      </div>
+
+      <div className="actions">
+        <span className="actions-label">Act</span>
+        <label className="field">
+          Action
+          <select value={actionType} onChange={(e) => setActionType(e.target.value)}>
+            {ACTIONS.map((a) => (
+              <option key={a.value} value={a.value}>
+                {a.label}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        {actionType === "CreateIntervention" && (
+          <label className="field">
+            Priority
+            <select value={priority} onChange={(e) => setPriority(e.target.value)}>
+              {PRIORITIES.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        {(needsIds || needsOne) && (
+          <label className="field">
+            {needsIds ? "Intervention IDs" : "Intervention ID"}
+            <input
+              placeholder={needsIds ? "e.g. 1, 2" : "Linked intervention ID"}
+              value={ids}
+              onChange={(e) => setIds(e.target.value)}
+            />
+          </label>
+        )}
+
         {actionType === "Reschedule" && (
           <>
-            <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />{" "}
-            <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <label className="field">
+              Planned start
+              <input type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
+            </label>
+            <label className="field">
+              Planned end
+              <input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+            </label>
           </>
-        )}{" "}
-        <input
-          placeholder={actionType === "NoActionRequired" ? "Reason (required)" : "Notes (optional)"}
-          value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-        />{" "}
-        <button onClick={act}>Record action</button>
-      </p>
-    </div>
+        )}
+
+        <label className="field grow">
+          {actionType === "NoActionRequired" ? "Reason *" : "Notes"}
+          <input
+            placeholder={actionType === "NoActionRequired" ? "Reason (required)" : "Notes (optional)"}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </label>
+
+        <button type="button" className="btn-primary" onClick={act}>
+          Record action
+        </button>
+      </div>
+    </article>
   );
 }
 

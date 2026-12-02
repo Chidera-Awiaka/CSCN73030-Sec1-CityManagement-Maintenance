@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { API_BASE, PRIORITIES, errorMessage } from "./api";
+
 /** Incident report received from E-services (ESV-01). */
 export type IncidentReport = {
   id: number;
@@ -56,10 +57,9 @@ function IncidentReportsPanel({
           ? `?status=${encodeURIComponent(statusFilter)}`
           : "";
 
-        const response = await fetch(
-          `${API_BASE}/incident-reports${query}`,
-          { signal },
-        );
+        const response = await fetch(`${API_BASE}/incident-reports${query}`, {
+          signal,
+        });
 
         if (!response.ok) {
           throw new Error(await errorMessage(response));
@@ -174,44 +174,34 @@ function IncidentReportsPanel({
   };
 
   return (
-    <section
-      aria-labelledby="incident-reports-heading"
-      style={{ padding: "30px", paddingBottom: 0 }}
-    >
-      <h1 id="incident-reports-heading">
-        Incident Reports from E-services
-      </h1>
+    <section className="panel" aria-labelledby="incident-reports-heading">
+      <div className="panel-header">
+        <h2 id="incident-reports-heading">Incident Reports from E-services</h2>
+        <p>
+          Accept a report to create an intervention, or reject it with a
+          reason.
+        </p>
+      </div>
 
-      <div
-        style={{
-          display: "flex",
-          gap: "10px",
-          flexWrap: "wrap",
-          alignItems: "end",
-          marginBottom: "15px",
-        }}
-      >
-        <label>
+      <div className="toolbar">
+        <label className="field">
           Reviewer name *
-          <br />
           <input
-            placeholder="Your name (reviewer)*"
+            placeholder="Your name"
             value={reviewer}
             onChange={(event) => setReviewer(event.target.value)}
             disabled={reviewing}
           />
         </label>
 
-        <label>
-          Review status
-          <br />
+        <label className="field">
+          Status
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
             disabled={busy}
           >
             <option value="">All reports</option>
-
             {REVIEW_STATUSES.map((status) => (
               <option key={status} value={status}>
                 {status}
@@ -230,7 +220,7 @@ function IncidentReportsPanel({
       </div>
 
       {errors.length > 0 && (
-        <div role="alert" style={{ color: "#b00020" }}>
+        <div role="alert" className="alert alert-error">
           <ul>
             {errors.map((error, index) => (
               <li key={`${index}-${error}`}>{error}</li>
@@ -240,77 +230,84 @@ function IncidentReportsPanel({
       )}
 
       {message && (
-        <p role="status" style={{ color: "#16713b" }}>
+        <p role="status" className="alert alert-success">
           {message}
         </p>
       )}
 
-      {reviewing && <p role="status">Processing decision...</p>}
+      {reviewing && (
+        <p role="status" className="count">
+          Processing decision...
+        </p>
+      )}
 
-      <p>
+      <p className="count">
         {loading ? "Loading reports..." : `${reports.length} report(s)`}
       </p>
 
       {!loading && errors.length === 0 && reports.length === 0 && (
-        <p>No incident reports match this filter.</p>
+        <p className="empty">No incident reports match this filter.</p>
       )}
 
       <div aria-busy={busy}>
         {reports.map((report) => (
-          <article
-            key={report.id}
-            style={{
-              border: "1px solid #ccc",
-              padding: "15px",
-              marginBottom: "15px",
-              borderRadius: "6px",
-            }}
-          >
-            <h2>
-              {report.externalReportId}: {report.description}
-            </h2>
+          <article key={report.id} className="card">
+            <div className="card-top">
+              <h3>
+                {report.externalReportId}: {report.description}
+              </h3>
+              <span className={`badge badge-${report.status.toLowerCase()}`}>
+                {report.status}
+              </span>
+            </div>
 
-            <p>
-              Location: {report.location}
-              {" | "}
-              Type: {report.issueType}
-            </p>
-
-            <p>
-              Reported: {new Date(report.reportedAt).toLocaleString()}
-              {" | "}
-              Received: {new Date(report.receivedAt).toLocaleString()}
-            </p>
-
-            <p>
-              Status: {report.status}
-              {report.reviewedBy && ` by ${report.reviewedBy}`}
-              {report.interventionId != null &&
-                ` - Intervention #${report.interventionId}`}
-            </p>
-
-            {report.reviewedAt && (
-              <p>
-                Reviewed: {new Date(report.reviewedAt).toLocaleString()}
-              </p>
-            )}
-
-            {report.rejectionReason && (
-              <p>Rejection reason: {report.rejectionReason}</p>
-            )}
+            <dl className="meta">
+              <div>
+                <dt>Location</dt>
+                <dd>{report.location}</dd>
+              </div>
+              <div>
+                <dt>Type</dt>
+                <dd>{report.issueType}</dd>
+              </div>
+              <div>
+                <dt>Reported</dt>
+                <dd>{new Date(report.reportedAt).toLocaleString()}</dd>
+              </div>
+              <div>
+                <dt>Received</dt>
+                <dd>{new Date(report.receivedAt).toLocaleString()}</dd>
+              </div>
+              {report.reviewedBy && (
+                <div>
+                  <dt>Reviewed by</dt>
+                  <dd>{report.reviewedBy}</dd>
+                </div>
+              )}
+              {report.reviewedAt && (
+                <div>
+                  <dt>Reviewed</dt>
+                  <dd>{new Date(report.reviewedAt).toLocaleString()}</dd>
+                </div>
+              )}
+              {report.interventionId != null && (
+                <div>
+                  <dt>Intervention</dt>
+                  <dd>#{report.interventionId}</dd>
+                </div>
+              )}
+              {report.rejectionReason && (
+                <div>
+                  <dt>Rejection reason</dt>
+                  <dd>{report.rejectionReason}</dd>
+                </div>
+              )}
+            </dl>
 
             {report.status === "Pending" && (
-              <div
-                style={{
-                  display: "flex",
-                  gap: "10px",
-                  flexWrap: "wrap",
-                  alignItems: "end",
-                }}
-              >
-                <label>
+              <div className="actions">
+                <label className="field">
                   Intervention priority
-                  <br />
                   <select
                     value={priorities[report.id] ?? "Medium"}
                     onChange={(event) =>
@@ -331,17 +328,17 @@ function IncidentReportsPanel({
 
                 <button
                   type="button"
+                  className="btn-primary"
                   onClick={() => void review(report.id, "accept")}
                   disabled={busy}
                 >
                   Accept
                 </button>
 
-                <label>
+                <label className="field">
                   Rejection reason *
-                  <br />
                   <input
-                    placeholder="Rejection reason"
+                    placeholder="Required to reject"
                     value={reasons[report.id] ?? ""}
                     onChange={(event) =>
                       setReasons((current) => ({
@@ -355,6 +352,7 @@ function IncidentReportsPanel({
 
                 <button
                   type="button"
+                  className="btn-danger"
                   onClick={() => void review(report.id, "reject")}
                   disabled={busy}
                 >

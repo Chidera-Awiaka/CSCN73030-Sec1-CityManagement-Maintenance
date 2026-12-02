@@ -24,7 +24,9 @@
 */
 var NAVTREE =
 [
-  [ "Maintenance Service - Sprint 2", "index.html", ]
+  [ "Maintenance Service - Sprint 2", "index.html", [
+    [ "Sprint 2 additions: REG-01, REG-02, MNT-06, MNT-08", "index.html", "index" ]
+  ] ]
 ];
 
 var NAVTREEINDEX =
