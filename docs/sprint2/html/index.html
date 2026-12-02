@@ -5,7 +5,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=11"/>
 <meta name="generator" content="Doxygen 1.18.0"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>Maintenance Service - Sprint 2: Main Page</title>
+<title>Maintenance Service - Sprint 2: Sprint 2 additions: REG-01, REG-02, MNT-06, MNT-08</title>
 <link href="tabs.css" rel="stylesheet" type="text/css"/>
 <meta name="doxygen-page-layout" content="1" />
 <script type="text/javascript" src="dynsections.js"></script>
@@ -105,10 +105,59 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('index.html',''
 </div>
 </div>
 
-<div class="header">
-  <div class="headertitle"><div class="title">Maintenance Service - Sprint 2 Documentation</div></div>
+<div><div class="header">
+  <div class="headertitle"><div class="title">Sprint 2 additions: REG-01, REG-02, MNT-06, MNT-08 </div></div>
 </div><!--header-->
 <div class="contents">
+<div class="textblock"><p><a class="anchor" id="md__r_e_a_d_m_e"></a></p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Method  </th><th class="markdownTableHeadNone">Route  </th><th class="markdownTableHeadNone">Purpose  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">GET  </td><td class="markdownTableBodyNone"><span class="tt">/api/properties?propertyId=&amp;address=</span>  </td><td class="markdownTableBodyNone">REG-01 search by Property ID (exact) or address (partial). 404 when nothing matches, 400 when empty, 503 when the registry is unavailable  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">GET  </td><td class="markdownTableBodyNone"><span class="tt">/api/interventions/{id}/properties</span>  </td><td class="markdownTableBodyNone">REG-02 linked property details  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">POST  </td><td class="markdownTableBodyNone"><span class="tt">/api/interventions/{id}/properties</span>  </td><td class="markdownTableBodyNone">REG-02 link <span class="tt">{ "propertyId": "PR-1001" }</span> — 404 unknown property, 409 already linked  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">DELETE  </td><td class="markdownTableBodyNone"><span class="tt">/api/interventions/{id}/properties/{propertyId}</span>  </td><td class="markdownTableBodyNone">REG-02 remove a link  </td></tr>
+</table>
+<p>Sprint 2 uses <span class="tt">MockPropertyRegistry</span> (PR-1001 … PR-1005) behind <span class="tt">IPropertyRegistry</span>, as allowed by REG-01, until the Property Registration service publishes its API.</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Method  </th><th class="markdownTableHeadNone">Route  </th><th class="markdownTableHeadNone">Purpose  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">GET  </td><td class="markdownTableBodyNone"><span class="tt">/api/interventions/assigned/{technicianId}?includeClosed=false</span>  </td><td class="markdownTableBodyNone">MNT-06 a technician's own interventions (location, planned dates, instructions, priority), earliest start first  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">PUT  </td><td class="markdownTableBodyNone"><span class="tt">/api/interventions/{id}/close</span>  </td><td class="markdownTableBodyNone">MNT-08 close: <span class="tt">{ "completionReport": "...", "actualCompletionDate": "...", "actualCost": 245.50 }</span> — report required; date defaults to now, cannot be in the future or before creation; cost cannot be negative; 409 if already Completed/Cancelled  </td></tr>
+</table>
+<p><span class="tt">instructions</span> can be supplied when creating an intervention (MNT-06). Test evidence: <span class="tt">docs/test-results/sprint2-nikhil-regression.md</span>.</p>
+<h1 class="doxsection"><a class="anchor" id="autotoc_md1"></a>
+Sprint 3 additions</h1>
+<p>All remaining Maintenance requirements. External services are mocked (TEC-03) using the contracts in <span class="tt">docs/integration-contracts.md</span> (TEC-02). Test evidence: <span class="tt">docs/test-results/sprint3-regression.md</span>. Ready-made requests: <span class="tt">backend/Maintenance.Api/Maintenance.Api.http</span>.</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Area  </th><th class="markdownTableHeadNone">Requirements  </th><th class="markdownTableHeadNone">Main endpoints  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">Weather alerts  </td><td class="markdownTableBodyNone">ESV-03 receive, ESV-04 assess, ESV-05 act  </td><td class="markdownTableBodyNone"><span class="tt">POST/GET /api/weather-alerts</span>, <span class="tt">POST /api/weather-alerts/{id}/assessments</span>, <span class="tt">PUT .../review-status</span>, <span class="tt">POST .../actions</span>  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Road closures  </td><td class="markdownTableBodyNone">ESV-06, SEC-03, TRP-02  </td><td class="markdownTableBodyNone"><span class="tt">POST /api/interventions/{id}/road-closures</span>, <span class="tt">POST .../work-status-updates</span>, <span class="tt">GET .../notices</span>  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">Property Registry  </td><td class="markdownTableBodyNone">REG-03 utilities, REG-04 disruptions  </td><td class="markdownTableBodyNone"><span class="tt">GET /api/properties/{id}/utilities</span>, <span class="tt">POST /api/interventions/{id}/property-disruptions</span>  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Budget  </td><td class="markdownTableBodyNone">BUD-01 … BUD-05  </td><td class="markdownTableBodyNone"><span class="tt">PUT /api/interventions/{id}/budget/estimate</span>, <span class="tt">POST .../budget/submit</span>, <span class="tt">POST /api/budget/decisions</span>, <span class="tt">GET .../budget/comparison</span>  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">Security  </td><td class="markdownTableBodyNone">SEC-01, SEC-02  </td><td class="markdownTableBodyNone"><span class="tt">POST/GET /api/interventions/{id}/security-requests</span>, <span class="tt">POST /api/security/responses</span>  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Public Transport  </td><td class="markdownTableBodyNone">TRP-01, TRP-03  </td><td class="markdownTableBodyNone"><span class="tt">GET /api/transit/routes</span>, <span class="tt">POST/GET /api/transit/diversions</span>, <span class="tt">POST .../diversions/{id}/links</span>  </td></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone">Staff  </td><td class="markdownTableBodyNone">STF-01, STF-02  </td><td class="markdownTableBodyNone"><span class="tt">GET /api/staff?specialization=</span>, <span class="tt">GET /api/interventions/{id}/conflicts</span> (+ warnings on assign/schedule)  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone">Platform  </td><td class="markdownTableBodyNone">TEC-03 mocks, TEC-04 exchanges &amp; retries, TEC-05 audit  </td><td class="markdownTableBodyNone"><span class="tt">PUT /api/mock-services/{name}/availability</span>, <span class="tt">GET /api/exchanges</span>, <span class="tt">POST /api/exchanges/{id}/retry</span>, <span class="tt">GET /api/audit</span>  </td></tr>
+</table>
+<p><b>Headers:</b> user actions send <span class="tt">X-User-Id</span> (recorded in the audit history). Messages from other services must send <span class="tt">X-Source-Service</span> (E-services, Budget, Security, Public Transport); anything else is refused with 403 — so Maintenance users cannot record Budget or Security decisions on those teams' behalf.</p>
+<p><b>BUD-04</b> (pending confirmation) is off by default. To enforce "no In Progress without an approved budget", set <span class="tt">"Budget": { "RequireApprovalToStart": true }</span> in <span class="tt">backend/Maintenance.Api/appsettings.json</span>. </p>
+</div></div><!-- PageDoc -->
 <a href="doxygen_crawl.html"></a>
 </div><!-- contents -->
 </div><!-- doc-content -->
