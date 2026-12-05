@@ -31,6 +31,9 @@ public class ExternalExchange
     /// <summary>Message body (JSON).</summary>
     public string PayloadJson { get; set; } = "";
 
+    /// <summary>Tracks a live Finance submission until its outcome is confirmed.</summary>
+    public string? UnconfirmedFinanceMarker { get; set; }
+
     /// <summary>Succeeded, Failed or Received.</summary>
     public string Status { get; set; } = ExchangeRules.Failed;
 

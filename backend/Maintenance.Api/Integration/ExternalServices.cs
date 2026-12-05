@@ -112,15 +112,21 @@ public class ExternalServiceHub
     }
 
     /// <summary>Creates a hub with a mock for every outbound service.</summary>
-    /// <returns>The result.</returns>
-    public static ExternalServiceHub WithMocks() => new(new IExternalServiceClient[]
+    public static ExternalServiceHub WithMocks() => Create(null);
+
+    /// <summary>Creates the hub with the supplied Budget client and mocks for the other services.</summary>
+    /// <param name="budgetClient">Budget client to use, or null to use the Budget mock.</param>
+    public static ExternalServiceHub Create(IExternalServiceClient? budgetClient)
     {
-        new MockExternalService(ExternalServiceNames.EServices, "ESV"),
-        new MockExternalService(ExternalServiceNames.PropertyRegistration, "REG"),
-        new MockExternalService(ExternalServiceNames.Budget, "BUD"),
-        new MockExternalService(ExternalServiceNames.Security, "SEC"),
-        new MockExternalService(ExternalServiceNames.PublicTransport, "TRP")
-    });
+        return new ExternalServiceHub(new IExternalServiceClient[]
+        {
+            new MockExternalService(ExternalServiceNames.EServices, "ESV"),
+            new MockExternalService(ExternalServiceNames.PropertyRegistration, "REG"),
+            budgetClient ?? new MockExternalService(ExternalServiceNames.Budget, "BUD"),
+            new MockExternalService(ExternalServiceNames.Security, "SEC"),
+            new MockExternalService(ExternalServiceNames.PublicTransport, "TRP")
+        });
+    }
 
     /// <summary>The client for a service, or null when unknown.</summary>
     /// <param name="serviceName">The serviceName.</param>

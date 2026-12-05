@@ -4,17 +4,17 @@ using Maintenance.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
-// Interventions are saved to Data/interventions.json (MNT-01 persistent storage)
-builder.Services.AddSingleton(_ => new InterventionService(
-    Path.Combine(builder.Environment.ContentRootPath, "Data", "interventions.json")));
+string DataFile(string name) =>
+    Path.Combine(builder.Environment.ContentRootPath, "Data", name);
 
-// REG-01 / REG-02: Property Registry integration. The mock is replaced by a REST
-// client once the Property Registration service publishes its API.
-// A factory is used so DI does not pick the test constructor (which takes a property list).
+// MNT-01: Store interventions in Data/interventions.json.
+builder.Services.AddSingleton(_ =>
+    new InterventionService(DataFile("interventions.json")));
+
+// REG-01 / REG-02: Property Registry mock.
 builder.Services.AddSingleton<IPropertyRegistry>(_ => new MockPropertyRegistry());
 
 builder.Services.AddCors(options =>
@@ -28,70 +28,95 @@ builder.Services.AddCors(options =>
     });
 });
 
-
-// ESV-01 / ESV-02: incident reports received from E-services.
-// Accepting a report creates an intervention through InterventionService.
+// ESV-01 / ESV-02: Incident reports received from E-services.
 builder.Services.AddSingleton(sp => new IncidentReportService(
     sp.GetRequiredService<InterventionService>(),
-    Path.Combine(builder.Environment.ContentRootPath, "Data", "incident-reports.json")));
+    DataFile("incident-reports.json")));
 
-// ---------------- Sprint 3 ----------------
-string DataFile(string name) => Path.Combine(builder.Environment.ContentRootPath, "Data", name);
-
-// TEC-05 audit history.
+// TEC-05: Audit history.
 builder.Services.AddSingleton(_ => new AuditService(DataFile("audit.json")));
 
-// TEC-03 mock external services (replaced by real REST clients that follow docs/integration-contracts.md).
-builder.Services.AddSingleton(_ => ExternalServiceHub.WithMocks());
+// TEC-03: Enable the live Budget client when a Finance base URL is configured.
+var financeUrl = builder.Configuration["Budget:BaseUrl"];
+
+if (!string.IsNullOrWhiteSpace(financeUrl))
+{
+    var financeAddress = new Uri(financeUrl.TrimEnd('/') + "/", UriKind.Absolute);
+
+    builder.Services.AddHttpClient(nameof(FinanceBudgetClient), client =>
+    {
+        client.BaseAddress = financeAddress;
+        client.Timeout = TimeSpan.FromSeconds(12);
+    });
+
+    builder.Services.AddSingleton<FinanceBudgetClient>();
+}
+
+// The hub uses the Budget mock when no live client is registered.
+builder.Services.AddSingleton(sp =>
+    ExternalServiceHub.Create(sp.GetService<FinanceBudgetClient>()));
+
 builder.Services.AddSingleton<IStaffDirectory>(_ => new MockStaffDirectory());
 builder.Services.AddSingleton<ITransitService>(_ => new MockTransitService());
 
-// TEC-04 exchange log with retries.
-builder.Services.AddSingleton(sp => new ExchangeService(sp.GetRequiredService<ExternalServiceHub>(), DataFile("exchanges.json")));
+// TEC-04: Exchange log and retries.
+builder.Services.AddSingleton(sp => new ExchangeService(
+    sp.GetRequiredService<ExternalServiceHub>(),
+    DataFile("exchanges.json")));
 
-// BUD-04 rule (pending confirmation): off unless Budget:RequireApprovalToStart = true.
+// BUD-04: Optionally require budget approval before starting work.
 builder.Services.AddSingleton(_ => new BudgetPolicy
 {
-    RequireApprovalToStart = builder.Configuration.GetValue("Budget:RequireApprovalToStart", false)
+    RequireApprovalToStart =
+        builder.Configuration.GetValue("Budget:RequireApprovalToStart", false)
 });
 
-// ESV-03 / ESV-04 / ESV-05 weather alerts.
+// ESV-03 / ESV-04 / ESV-05: Weather alerts.
 builder.Services.AddSingleton(sp => new WeatherAlertService(
-    sp.GetRequiredService<InterventionService>(), sp.GetRequiredService<AuditService>(),
-    sp.GetRequiredService<ExchangeService>(), DataFile("weather-alerts.json")));
+    sp.GetRequiredService<InterventionService>(),
+    sp.GetRequiredService<AuditService>(),
+    sp.GetRequiredService<ExchangeService>(),
+    DataFile("weather-alerts.json")));
 
-// BUD-01 .. BUD-05 budget.
+// BUD-01 through BUD-05: Estimates, funding requests, decisions, and comparisons.
 builder.Services.AddSingleton(sp => new BudgetService(
-    sp.GetRequiredService<InterventionService>(), sp.GetRequiredService<ExchangeService>(), sp.GetRequiredService<AuditService>()));
+    sp.GetRequiredService<InterventionService>(),
+    sp.GetRequiredService<ExchangeService>(),
+    sp.GetRequiredService<AuditService>(),
+    sp.GetService<FinanceBudgetClient>()));
 
-// SEC-01 / SEC-02 security requests.
+// SEC-01 / SEC-02: Security assistance requests.
 builder.Services.AddSingleton(sp => new SecurityService(
-    sp.GetRequiredService<InterventionService>(), sp.GetRequiredService<ExchangeService>(),
-    sp.GetRequiredService<AuditService>(), DataFile("security-requests.json")));
+    sp.GetRequiredService<InterventionService>(),
+    sp.GetRequiredService<ExchangeService>(),
+    sp.GetRequiredService<AuditService>(),
+    DataFile("security-requests.json")));
 
-// ESV-06 / SEC-03 / TRP-02 / REG-04 notices.
+// ESV-06 / SEC-03 / TRP-02 / REG-04: Outbound notices.
 builder.Services.AddSingleton(sp => new NoticeService(
-    sp.GetRequiredService<InterventionService>(), sp.GetRequiredService<ExchangeService>(), DataFile("notices.json")));
+    sp.GetRequiredService<InterventionService>(),
+    sp.GetRequiredService<ExchangeService>(),
+    DataFile("notices.json")));
 
-// TRP-03 route changes.
+// TRP-03: Transit diversions.
 builder.Services.AddSingleton(sp => new TransitDiversionService(
-    sp.GetRequiredService<InterventionService>(), sp.GetRequiredService<ExchangeService>(), DataFile("route-diversions.json")));
+    sp.GetRequiredService<InterventionService>(),
+    sp.GetRequiredService<ExchangeService>(),
+    DataFile("route-diversions.json")));
 
 var app = builder.Build();
 
-// Create the services that subscribe to exchange retries at start-up (TEC-04).
+// Subscribe to successful exchange retries when the application starts.
 app.Services.GetRequiredService<BudgetService>();
 app.Services.GetRequiredService<SecurityService>();
+
 app.UseCors("AllowFrontend");
 
-// Configure HTTP pipeline
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
 app.UseHttpsRedirection();
-
 app.MapControllers();
-
 app.Run();
