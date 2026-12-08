@@ -1,3 +1,6 @@
+using Maintenance.Api.Auth;
+using Maintenance.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Maintenance.Api.DTOs;
 using Maintenance.Api.Infrastructure;
@@ -12,6 +15,7 @@ namespace Maintenance.Api.Controllers;
 /// Base route: /api/interventions
 /// </summary>
 [ApiController]
+[Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
 [Route("api/[controller]")]
 public class InterventionsController : ControllerBase
 {
@@ -65,6 +69,7 @@ public class InterventionsController : ControllerBase
     /// <param name="status">Optional exact operational status.</param>
     /// <param name="technicianId">Optional assigned technician ID (MNT-02 fix, GitHub #2).</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewAllInterventions))]
     [HttpGet]
     public IActionResult GetAll(
         [FromQuery] string? priority,
@@ -87,6 +92,7 @@ public class InterventionsController : ControllerBase
     /// </summary>
     /// <param name="id">Intervention ID.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewAssignments))]
     [HttpGet("{id:int}")]
     public IActionResult GetById(int id)
     {
@@ -107,6 +113,7 @@ public class InterventionsController : ControllerBase
     /// </summary>
     /// <param name="request">Description, location, issue type, optional priority and instructions.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.CreateIntervention))]
     [HttpPost]
     public IActionResult Create(CreateInterventionDto request)
     {
@@ -138,6 +145,7 @@ public class InterventionsController : ControllerBase
     /// <param name="id">Intervention ID.</param>
     /// <param name="request">New priority: Low, Medium, High or Critical.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.UpdatePriority))]
     [HttpPut("{id:int}/priority")]
     public IActionResult UpdatePriority(
         int id,
@@ -177,6 +185,7 @@ public class InterventionsController : ControllerBase
     /// <param name="id">Intervention ID.</param>
     /// <param name="request">New operational status.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.UpdateStatus))]
     [HttpPut("{id:int}/status")]
     public IActionResult UpdateStatus(
         int id,
@@ -235,6 +244,7 @@ public class InterventionsController : ControllerBase
     /// <param name="id">Intervention ID.</param>
     /// <param name="request">Planned start and end dates.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpPut("{id:int}/schedule")]
     public IActionResult ScheduleIntervention(
         int id,
@@ -291,6 +301,7 @@ public class InterventionsController : ControllerBase
     /// <param name="id">Intervention ID.</param>
     /// <param name="request">Technician ID and name (from Staff).</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpPut("{id:int}/assign")]
     public IActionResult AssignTechnician(
         int id,
@@ -336,6 +347,7 @@ public class InterventionsController : ControllerBase
     /// </summary>
     /// <param name="id">Intervention ID.</param>
     /// <returns>200 with the property details; 404; 503 when the registry is unavailable.</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("{id:int}/properties")]
     public IActionResult GetLinkedProperties(int id)
     {
@@ -369,6 +381,7 @@ public class InterventionsController : ControllerBase
     /// 200 when linked; 400 when no Property ID is given; 404 when the intervention or
     /// property does not exist; 409 when already linked; 503 when the registry is unavailable.
     /// </returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpPost("{id:int}/properties")]
     public IActionResult LinkProperty(int id, LinkPropertyDto request)
     {
@@ -404,6 +417,7 @@ public class InterventionsController : ControllerBase
     /// <param name="id">Intervention ID.</param>
     /// <param name="propertyId">The Property ID to unlink.</param>
     /// <returns>200 when removed; 404 when the intervention or link does not exist.</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpDelete("{id:int}/properties/{propertyId}")]
     public IActionResult UnlinkProperty(int id, string propertyId)
     {
@@ -423,12 +437,20 @@ public class InterventionsController : ControllerBase
     /// <param name="technicianId">Technician ID (from MNT-05).</param>
     /// <param name="includeClosed">Also return Completed / Cancelled work. Default false.</param>
     /// <returns>200 with the list (empty when nothing is assigned); 400 for an invalid ID.</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewAssignments))]
     [HttpGet("assigned/{technicianId:int}")]
     public IActionResult GetMyAssignments(int technicianId, [FromQuery] bool includeClosed = false)
     {
         if (technicianId < InterventionRules.MinimumTechnicianId)
         {
             return BadRequest(new { message = "A valid technician ID is required." });
+        }
+
+        // TEC-01: a technician may only see their own assignments.
+        if (User?.IsInRole(MaintenanceRoles.Technician) == true
+            && User.FindFirst(TokenService.TechnicianIdClaim)?.Value != technicianId.ToString())
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new { message = "Technicians can only view their own assignments." });
         }
 
         return Ok(_service.GetAssignedTo(technicianId, includeClosed));
@@ -441,6 +463,7 @@ public class InterventionsController : ControllerBase
     /// <param name="id">Intervention ID.</param>
     /// <param name="request">Completion report, optional completion date and cost.</param>
     /// <returns>200 when closed; 400 with errors; 404 not found; 409 already Completed or Cancelled.</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.CloseIntervention))]
     [HttpPut("{id:int}/close")]
     public IActionResult CloseIntervention(int id, CloseInterventionDto request)
     {

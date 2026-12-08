@@ -1,40 +1,68 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import IncidentReportsPanel from "./IncidentReportsPanel";
+import LoginPage from "./LoginPage";
 import MaintenancePage from "./MaintenancePage";
+import MyAssignments from "./MyAssignments";
 import OperationsPanel from "./OperationsPanel";
 import WeatherAlertsPanel from "./WeatherAlertsPanel";
+import { can, getSession, onSessionChange, roleLabel, signOut, type Session } from "./auth";
 
+/** Tabs and the TEC-01 permission each one needs. */
 const TABS = [
-  { id: "incidents", label: "Incident Reports" },
-  { id: "weather", label: "Weather Alerts" },
-  { id: "interventions", label: "Interventions" },
-  { id: "operations", label: "Operations" },
+  { id: "incidents", label: "Incident Reports", permission: "ReviewExternalReports" },
+  { id: "weather", label: "Weather Alerts", permission: "ReviewExternalReports" },
+  { id: "interventions", label: "Interventions", permission: "ViewAllInterventions" },
+  { id: "mywork", label: "My Work", permission: "TechnicianOnly" },
+  { id: "operations", label: "Operations", permission: "ViewOperations" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
 
 function App() {
+  const [session, setSession] = useState<Session | null>(getSession());
+  useEffect(() => {
+    const unsubscribe = onSessionChange(setSession);
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
   // Re-mounts the intervention list when an incident report is accepted (ESV-02)
   // or a weather alert action changes interventions (ESV-05).
   const [refreshKey, setRefreshKey] = useState(0);
   const refresh = () => setRefreshKey((k) => k + 1);
   const [tab, setTab] = useState<TabId>("incidents");
 
+  if (!session) return <LoginPage />;
+
+  const isTechnician = session.user.technicianId != null && !can("ViewAllInterventions");
+  const visible = TABS.filter((t) => (t.permission === "TechnicianOnly" ? isTechnician : can(t.permission)));
+  const active = visible.some((t) => t.id === tab) ? tab : visible[0]?.id;
+
   return (
     <>
       <header className="app-header">
-        <h1>City Management: Maintenance</h1>
-        <p>Review E-services incidents and weather alerts, and manage interventions.</p>
+        <div>
+          <h1>City Management: Maintenance</h1>
+          <p>Review E-services incidents and weather alerts, and manage interventions.</p>
+        </div>
+        <div className="user-box">
+          <span>
+            Signed in as <strong>{session.user.displayName}</strong>
+          </span>
+          <span className="badge badge-role">{roleLabel(session.user.role)}</span>
+          <button type="button" onClick={signOut}>Sign out</button>
+        </div>
       </header>
 
       <nav className="tabs" role="tablist" aria-label="Maintenance sections">
-        {TABS.map((t) => (
+        {visible.map((t) => (
           <button
             key={t.id}
             type="button"
             role="tab"
             className="tab"
-            aria-selected={tab === t.id}
+            aria-selected={active === t.id}
             onClick={() => setTab(t.id)}
           >
             {t.label}
@@ -42,19 +70,36 @@ function App() {
         ))}
       </nav>
 
-      <main>
-        <div hidden={tab !== "incidents"}>
-          <IncidentReportsPanel onInterventionCreated={refresh} />
-        </div>
-        <div hidden={tab !== "weather"}>
-          <WeatherAlertsPanel onInterventionsChanged={refresh} />
-        </div>
-        <div hidden={tab !== "interventions"}>
-          <MaintenancePage key={refreshKey} />
-        </div>
-        <div hidden={tab !== "operations"}>
-          <OperationsPanel refreshKey={refreshKey} />
-        </div>
+      <main key={session.user.id}>
+        {can("ReviewExternalReports") && (
+          <>
+            <div hidden={active !== "incidents"}>
+              <IncidentReportsPanel onInterventionCreated={refresh} />
+            </div>
+            <div hidden={active !== "weather"}>
+              <WeatherAlertsPanel onInterventionsChanged={refresh} />
+            </div>
+          </>
+        )}
+        {can("ViewAllInterventions") && (
+          <div hidden={active !== "interventions"}>
+            <MaintenancePage key={refreshKey} />
+          </div>
+        )}
+        {isTechnician && (
+          <div hidden={active !== "mywork"}>
+            <MyAssignments
+              refreshKey={refreshKey}
+              lockedTechnicianId={session.user.technicianId}
+              canClose={can("CloseIntervention")}
+            />
+          </div>
+        )}
+        {can("ViewOperations") && (
+          <div hidden={active !== "operations"}>
+            <OperationsPanel refreshKey={refreshKey} />
+          </div>
+        )}
       </main>
     </>
   );

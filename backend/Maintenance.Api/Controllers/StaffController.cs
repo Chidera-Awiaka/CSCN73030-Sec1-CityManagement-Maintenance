@@ -1,3 +1,6 @@
+using Maintenance.Api.Auth;
+using Maintenance.Security;
+using Microsoft.AspNetCore.Authorization;
 using Maintenance.Api.Integration;
 using Maintenance.Api.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -6,6 +9,7 @@ namespace Maintenance.Api.Controllers;
 
 /// <summary>Staff endpoints (STF-01) and overlap check (STF-02).</summary>
 [ApiController]
+[Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
 public class StaffController : ControllerBase
 {
     private readonly IStaffDirectory _staff;
@@ -26,6 +30,7 @@ public class StaffController : ControllerBase
     /// </summary>
     /// <param name="specialization">Optional specialization filter, e.g. Road.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("api/staff")]
     public IActionResult Personnel([FromQuery] string? specialization)
     {
@@ -49,6 +54,7 @@ public class StaffController : ControllerBase
     /// <summary>Overlapping assignments for an intervention's technician and planned period (STF-02).</summary>
     /// <param name="id">Intervention ID.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("api/interventions/{id:int}/conflicts")]
     public IActionResult Conflicts(int id)
     {

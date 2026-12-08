@@ -61,6 +61,30 @@ public sealed class MaintenanceAuthorizationTests
         Assert.Equal(expected, result);
     }
 
+    /// <summary>
+    /// Final release permissions used to protect every API endpoint (TEC-01 authentication).
+    /// </summary>
+    [Theory]
+    [InlineData(MaintenanceRoles.Agent, MaintenancePermission.ManageInterventions, true)]
+    [InlineData(MaintenanceRoles.Manager, MaintenancePermission.ManageInterventions, true)]
+    [InlineData(MaintenanceRoles.Technician, MaintenancePermission.ManageInterventions, false)]
+    [InlineData(MaintenanceRoles.Agent, MaintenancePermission.ReviewExternalReports, true)]
+    [InlineData(MaintenanceRoles.Technician, MaintenancePermission.ReviewExternalReports, false)]
+    [InlineData(MaintenanceRoles.Technician, MaintenancePermission.UpdateStatus, true)]
+    [InlineData(MaintenanceRoles.Technician, MaintenancePermission.CloseIntervention, true)]
+    [InlineData(MaintenanceRoles.Agent, MaintenancePermission.CloseIntervention, false)]
+    [InlineData(MaintenanceRoles.Manager, MaintenancePermission.CloseIntervention, true)]
+    [InlineData(MaintenanceRoles.Technician, MaintenancePermission.ViewAssignments, true)]
+    [InlineData(MaintenanceRoles.Technician, MaintenancePermission.ViewOperations, true)]
+    [InlineData(MaintenanceRoles.Technician, MaintenancePermission.ViewAllInterventions, false)]
+    public void Can_FinalPermissions_MatchMatrix(
+        string role,
+        MaintenancePermission permission,
+        bool expected)
+    {
+        Assert.Equal(expected, _authorization.Can(CreateUser(role), permission));
+    }
+
     [Fact]
     public void Can_NullUser_ReturnsFalse()
     {

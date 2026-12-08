@@ -1,3 +1,6 @@
+using Maintenance.Api.Auth;
+using Maintenance.Security;
+using Microsoft.AspNetCore.Authorization;
 using Maintenance.Api.Integration;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,6 +11,7 @@ namespace Maintenance.Api.Controllers;
 /// Base route: /api/properties
 /// </summary>
 [ApiController]
+[Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
 [Route("api/[controller]")]
 public class PropertiesController : ControllerBase
 {
@@ -30,6 +34,7 @@ public class PropertiesController : ControllerBase
     /// 200 with the matching properties; 400 when no search term is given;
     /// 404 when nothing matches; 503 when the Property Registry is unavailable.
     /// </returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet]
     public IActionResult Search([FromQuery] string? propertyId, [FromQuery] string? address)
     {
@@ -60,6 +65,7 @@ public class PropertiesController : ControllerBase
     /// </summary>
     /// <param name="propertyId">Property ID, e.g. PR-1001.</param>
     /// <returns>200 with the utilities; 404 unknown property; 503 registry unavailable.</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("{propertyId}/utilities")]
     public IActionResult Utilities(string propertyId)
     {

@@ -1,3 +1,6 @@
+using Maintenance.Api.Auth;
+using Maintenance.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Maintenance.Api.DTOs;
 using Maintenance.Api.Models;
@@ -14,6 +17,7 @@ namespace Maintenance.Api.Controllers;
 /// ESV-02 - Accept or reject a report
 /// </summary>
 [ApiController]
+[Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
 [Route("api/incident-reports")]
 public class IncidentReportsController : ControllerBase
 {
@@ -30,6 +34,7 @@ public class IncidentReportsController : ControllerBase
     /// Returns 201 with the stored report, 400 with validation errors,
     /// or 409 when the same E-services report was already received.
     /// </summary>
+    [AllowAnonymous] // called by a partner service (X-Source-Service)
     [HttpPost]
     public IActionResult Receive(IncomingIncidentReportDto request)
     {
@@ -44,6 +49,7 @@ public class IncidentReportsController : ControllerBase
     /// Example: GET /api/incident-reports?status=Pending
     /// </summary>
     /// <param name="status">Optional review state: Pending, Accepted or Rejected.</param>
+    [Authorize(Policy = nameof(MaintenancePermission.ReviewExternalReports))]
     [HttpGet]
     public IActionResult GetAll([FromQuery] string? status)
     {
@@ -57,6 +63,7 @@ public class IncidentReportsController : ControllerBase
     }
 
     /// <summary>Gets one incident report by ID.</summary>
+    [Authorize(Policy = nameof(MaintenancePermission.ReviewExternalReports))]
     [HttpGet("{id:int}")]
     public IActionResult GetById(int id)
     {
@@ -68,6 +75,7 @@ public class IncidentReportsController : ControllerBase
     /// Accepts a pending report and creates an intervention from it (ESV-02).
     /// Returns 200, 400, 404, or 409 when it was already reviewed.
     /// </summary>
+    [Authorize(Policy = nameof(MaintenancePermission.ReviewExternalReports))]
     [HttpPost("{id:int}/accept")]
     public IActionResult Accept(int id, AcceptIncidentReportDto request)
     {
@@ -79,6 +87,7 @@ public class IncidentReportsController : ControllerBase
     /// Rejects a pending report with a reason (ESV-02).
     /// Returns 200, 400, 404, or 409 when it was already reviewed.
     /// </summary>
+    [Authorize(Policy = nameof(MaintenancePermission.ReviewExternalReports))]
     [HttpPost("{id:int}/reject")]
     public IActionResult Reject(int id, RejectIncidentReportDto request)
     {

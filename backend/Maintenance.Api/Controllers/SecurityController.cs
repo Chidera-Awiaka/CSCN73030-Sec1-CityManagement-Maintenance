@@ -1,3 +1,6 @@
+using Maintenance.Api.Auth;
+using Maintenance.Security;
+using Microsoft.AspNetCore.Authorization;
 using Maintenance.Api.DTOs;
 using Maintenance.Api.Infrastructure;
 using Maintenance.Api.Services;
@@ -7,6 +10,7 @@ namespace Maintenance.Api.Controllers;
 
 /// <summary>Security endpoints (SEC-01, SEC-02). Road closures and work-status updates (SEC-03) are in NoticesController.</summary>
 [ApiController]
+[Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
 public class SecurityController : ControllerBase
 {
     private readonly SecurityService _service;
@@ -25,6 +29,7 @@ public class SecurityController : ControllerBase
     /// <param name="id">Intervention ID.</param>
     /// <param name="request">Reason, location and period.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpPost("api/interventions/{id:int}/security-requests")]
     public IActionResult Create(int id, SecurityRequestDto request) =>
         this.ToResult(_service.Request(id, request, RequestContext.Actor(Request)), r => StatusCode(StatusCodes.Status201Created, r));
@@ -32,11 +37,13 @@ public class SecurityController : ControllerBase
     /// <summary>Requests for one intervention, with transmission status and any response (SEC-01, SEC-02).</summary>
     /// <param name="id">Intervention ID.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("api/interventions/{id:int}/security-requests")]
     public IActionResult ForIntervention(int id) => Ok(_service.GetAll(id));
 
     /// <summary>All requests.</summary>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("api/security/requests")]
     public IActionResult All() => Ok(_service.GetAll());
 
@@ -46,6 +53,7 @@ public class SecurityController : ControllerBase
     /// </summary>
     /// <param name="response">Response message from Security.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [AllowAnonymous] // called by a partner service (X-Source-Service)
     [HttpPost("api/security/responses")]
     public IActionResult Respond(SecurityResponseDto response)
     {
