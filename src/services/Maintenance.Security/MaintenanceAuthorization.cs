@@ -7,9 +7,25 @@ namespace Maintenance.Security;
 /// </summary>
 public enum MaintenancePermission
 {
+    /// <summary>Create a new intervention (MNT-01).</summary>
     CreateIntervention,
+    /// <summary>View and filter every intervention (MNT-02).</summary>
     ViewAllInterventions,
-    UpdatePriority
+    /// <summary>Change an intervention's priority (MNT-03).</summary>
+    UpdatePriority,
+    /// <summary>Plan and coordinate work: schedule, assign, link properties, notices,
+    /// security requests, budget estimates and exchange retries.</summary>
+    ManageInterventions,
+    /// <summary>Review input from E-services: incident reports and weather alerts (ESV-01..05).</summary>
+    ReviewExternalReports,
+    /// <summary>Update the operational status of work in progress (MNT-07).</summary>
+    UpdateStatus,
+    /// <summary>Close an intervention with its completion report (MNT-08).</summary>
+    CloseIntervention,
+    /// <summary>See the interventions assigned to a technician (MNT-06).</summary>
+    ViewAssignments,
+    /// <summary>Read reference and operations data (properties, staff, routes, audit, exchanges).</summary>
+    ViewOperations
 }
 
 /// <summary>
@@ -87,6 +103,10 @@ public sealed class MaintenanceAuthorization
             identity.RoleClaimType,
             MaintenanceRoles.Manager);
 
+        bool isTechnician = identity.HasClaim(
+            identity.RoleClaimType,
+            MaintenanceRoles.Technician);
+
         return permission switch
         {
             MaintenancePermission.CreateIntervention =>
@@ -97,6 +117,24 @@ public sealed class MaintenanceAuthorization
 
             MaintenancePermission.UpdatePriority =>
                 isManager,
+
+            MaintenancePermission.ManageInterventions =>
+                isAgent || isManager,
+
+            MaintenancePermission.ReviewExternalReports =>
+                isAgent || isManager,
+
+            MaintenancePermission.UpdateStatus =>
+                isAgent || isManager || isTechnician,
+
+            MaintenancePermission.CloseIntervention =>
+                isManager || isTechnician,
+
+            MaintenancePermission.ViewAssignments =>
+                isAgent || isManager || isTechnician,
+
+            MaintenancePermission.ViewOperations =>
+                isAgent || isManager || isTechnician,
 
             _ => false
         };

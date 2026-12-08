@@ -1,3 +1,4 @@
+using Maintenance.Api.Auth;
 using Maintenance.Api.Integration;
 using Maintenance.Api.Models;
 using Maintenance.Api.Services;
@@ -7,6 +8,9 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+
+// TEC-01: sign-in (POST /api/auth/login) and role-based permissions on every endpoint.
+builder.Services.AddMaintenanceAuth(builder.Configuration);
 
 // Interventions are saved to Data/interventions.json (MNT-01 persistent storage)
 builder.Services.AddSingleton(_ => new InterventionService(
@@ -91,6 +95,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 

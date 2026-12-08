@@ -16,9 +16,22 @@ public static class RequestContext
     /// <summary>Actor used when no user header is supplied.</summary>
     public const string UnknownActor = "unidentified user";
 
-    /// <summary>The Maintenance user, or "unidentified user".</summary>
+    /// <summary>
+    /// The Maintenance user: the signed-in user's ID when there is one (TEC-01),
+    /// otherwise the X-User-Id header, otherwise "unidentified user".
+    /// </summary>
     public static string Actor(HttpRequest? request)
     {
+        var user = request?.HttpContext?.User;
+        if (user?.Identity?.IsAuthenticated == true)
+        {
+            var id = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (!string.IsNullOrWhiteSpace(id))
+            {
+                return id;
+            }
+        }
+
         var value = request?.Headers[UserHeader].FirstOrDefault();
         return string.IsNullOrWhiteSpace(value) ? UnknownActor : value.Trim();
     }

@@ -1,3 +1,6 @@
+using Maintenance.Api.Auth;
+using Maintenance.Security;
+using Microsoft.AspNetCore.Authorization;
 using Maintenance.Api.DTOs;
 using Maintenance.Api.Infrastructure;
 using Maintenance.Api.Integration;
@@ -8,6 +11,7 @@ namespace Maintenance.Api.Controllers;
 
 /// <summary>Public Transport endpoints (TRP-01, TRP-03). Road closures to Transport (TRP-02) are in NoticesController.</summary>
 [ApiController]
+[Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
 [Route("api/transit")]
 public class TransitController : ControllerBase
 {
@@ -29,6 +33,7 @@ public class TransitController : ControllerBase
     /// </summary>
     /// <param name="street">Optional text the street name must contain.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("routes")]
     public IActionResult Routes([FromQuery] string? street)
     {
@@ -66,6 +71,7 @@ public class TransitController : ControllerBase
     /// <summary>Receives a route change / diversion (TRP-03). Requires X-Source-Service: Public Transport.</summary>
     /// <param name="request">Route-change message sent by Public Transport.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [AllowAnonymous] // called by a partner service (X-Source-Service)
     [HttpPost("diversions")]
     public IActionResult Receive(RouteDiversionDto request)
     {
@@ -78,6 +84,7 @@ public class TransitController : ControllerBase
     /// <summary>Received route changes, optionally only those linked to an intervention (TRP-03).</summary>
     /// <param name="interventionId">Intervention ID.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("diversions")]
     public IActionResult Diversions([FromQuery] int? interventionId) => Ok(_diversions.GetAll(interventionId));
 
@@ -85,6 +92,7 @@ public class TransitController : ControllerBase
     /// <param name="id">Route change ID.</param>
     /// <param name="request">Intervention to link.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpPost("diversions/{id:int}/links")]
     public IActionResult Link(int id, InterventionLinkDto request) => this.ToResult(_diversions.Link(id, request.InterventionId));
 
@@ -92,6 +100,7 @@ public class TransitController : ControllerBase
     /// <param name="id">Route change ID.</param>
     /// <param name="interventionId">Intervention ID.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpDelete("diversions/{id:int}/links/{interventionId:int}")]
     public IActionResult Unlink(int id, int interventionId) => this.ToResult(_diversions.Unlink(id, interventionId));
 }

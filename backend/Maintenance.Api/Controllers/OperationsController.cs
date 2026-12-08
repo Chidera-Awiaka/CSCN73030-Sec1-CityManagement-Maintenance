@@ -1,3 +1,6 @@
+using Maintenance.Api.Auth;
+using Maintenance.Security;
+using Microsoft.AspNetCore.Authorization;
 using Maintenance.Api.DTOs;
 using Maintenance.Api.Integration;
 using Maintenance.Api.Services;
@@ -10,6 +13,7 @@ namespace Maintenance.Api.Controllers;
 /// and mock service controls for development and testing (TEC-03).
 /// </summary>
 [ApiController]
+[Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
 public class OperationsController : ControllerBase
 {
     private readonly ExchangeService _exchanges;
@@ -43,6 +47,7 @@ public class OperationsController : ControllerBase
     /// <param name="direction">Optional direction filter: Inbound or Outbound.</param>
     /// <param name="interventionId">Intervention ID.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("api/exchanges")]
     public IActionResult Exchanges([FromQuery] string? service, [FromQuery] string? status, [FromQuery] string? direction, [FromQuery] int? interventionId) =>
         Ok(_exchanges.Query(service, status, direction, interventionId));
@@ -50,6 +55,7 @@ public class OperationsController : ControllerBase
     /// <summary>Retries a failed outbound exchange (TEC-04). A succeeded exchange is never sent twice.</summary>
     /// <param name="id">Exchange ID.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpPost("api/exchanges/{id:int}/retry")]
     public IActionResult Retry(int id)
     {
@@ -62,12 +68,14 @@ public class OperationsController : ControllerBase
     /// <param name="entityType">Optional record kind, e.g. Intervention.</param>
     /// <param name="entityId">Optional record ID.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("api/audit")]
     public IActionResult Audit([FromQuery] string? entityType, [FromQuery] string? entityId) =>
         Ok(_audit.Query(entityType, entityId));
 
     /// <summary>Mock services and what they have received (TEC-03, development only).</summary>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("api/mock-services")]
     public IActionResult Mocks() => Ok(MockStates());
 
@@ -75,6 +83,7 @@ public class OperationsController : ControllerBase
     /// <param name="name">Mock service name, e.g. Budget.</param>
     /// <param name="request">True to bring the mock up, false to take it down.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpPut("api/mock-services/{name}/availability")]
     public IActionResult SetAvailability(string name, MockAvailabilityDto request)
     {
