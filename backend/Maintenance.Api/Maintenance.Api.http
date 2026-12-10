@@ -1,15 +1,35 @@
 @Maintenance.Api_HostAddress = http://localhost:5164
 
+### TEC-01: sign in first. Every request below sends this token.
+# Demo accounts: manager / agent / alex (technician 101) - passwords in docs/authentication.md
+# @name login
+POST {{Maintenance.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "manager",
+  "password": "Manager#2026"
+}
+
+@token = {{login.response.body.$.token}}
+
+### TEC-01: who am I and what can my role do?
+GET {{Maintenance.Api_HostAddress}}/api/auth/me
+Authorization: Bearer {{token}}
+
 ### MNT-02: list all interventions
 GET {{Maintenance.Api_HostAddress}}/api/interventions
+Authorization: Bearer {{token}}
 Accept: application/json
 
 ### MNT-02: filter by priority, location and status
 GET {{Maintenance.Api_HostAddress}}/api/interventions?priority=High&location=King&status=To%20Do
+Authorization: Bearer {{token}}
 Accept: application/json
 
 ### MNT-01: create an intervention (201 Created)
 POST {{Maintenance.Api_HostAddress}}/api/interventions
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -21,6 +41,7 @@ Content-Type: application/json
 
 ### MNT-01: missing required fields (400 Bad Request)
 POST {{Maintenance.Api_HostAddress}}/api/interventions
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
@@ -41,9 +62,11 @@ X-Source-Service: E-services
 
 ### ESV-03 list alerts awaiting review
 GET {{Maintenance.Api_HostAddress}}/api/weather-alerts?reviewStatus=Awaiting%20Review
+Authorization: Bearer {{token}}
 
 ### ESV-04 record an assessment
 POST {{Maintenance.Api_HostAddress}}/api/weather-alerts/1/assessments
+Authorization: Bearer {{token}}
 Content-Type: application/json
 X-User-Id: mgr-01
 
@@ -51,6 +74,7 @@ X-User-Id: mgr-01
 
 ### ESV-05 create an intervention from the alert (also: LinkInterventions, NoActionRequired, Reschedule, PutOnHold)
 POST {{Maintenance.Api_HostAddress}}/api/weather-alerts/1/actions
+Authorization: Bearer {{token}}
 Content-Type: application/json
 X-User-Id: mgr-01
 
@@ -58,6 +82,7 @@ X-User-Id: mgr-01
 
 ### BUD-01 cost estimate
 PUT {{Maintenance.Api_HostAddress}}/api/interventions/1/budget/estimate
+Authorization: Bearer {{token}}
 Content-Type: application/json
 X-User-Id: mgr-01
 
@@ -65,6 +90,7 @@ X-User-Id: mgr-01
 
 ### BUD-02 submit to Budget
 POST {{Maintenance.Api_HostAddress}}/api/interventions/1/budget/submit
+Authorization: Bearer {{token}}
 X-User-Id: mgr-01
 
 ### BUD-03 decision from Budget (use the budgetRequestReference returned above)
@@ -77,9 +103,11 @@ X-Source-Service: Budget
 
 ### BUD-05 estimated vs actual
 GET {{Maintenance.Api_HostAddress}}/api/interventions/1/budget/comparison
+Authorization: Bearer {{token}}
 
 ### ESV-06 / SEC-03 / TRP-02 road closure to E-services, Security and Public Transport
 POST {{Maintenance.Api_HostAddress}}/api/interventions/1/road-closures
+Authorization: Bearer {{token}}
 Content-Type: application/json
 X-User-Id: mgr-01
 
@@ -87,6 +115,7 @@ X-User-Id: mgr-01
 
 ### SEC-03 work-status update to Security
 POST {{Maintenance.Api_HostAddress}}/api/interventions/1/work-status-updates
+Authorization: Bearer {{token}}
 Content-Type: application/json
 X-User-Id: mgr-01
 
@@ -94,6 +123,7 @@ X-User-Id: mgr-01
 
 ### REG-04 property disruption (link a property first)
 POST {{Maintenance.Api_HostAddress}}/api/interventions/1/property-disruptions
+Authorization: Bearer {{token}}
 Content-Type: application/json
 X-User-Id: mgr-01
 
@@ -101,9 +131,11 @@ X-User-Id: mgr-01
 
 ### REG-03 utilities of a property
 GET {{Maintenance.Api_HostAddress}}/api/properties/PR-1002/utilities
+Authorization: Bearer {{token}}
 
 ### SEC-01 assistance request to Security
 POST {{Maintenance.Api_HostAddress}}/api/interventions/1/security-requests
+Authorization: Bearer {{token}}
 Content-Type: application/json
 X-User-Id: mgr-01
 
@@ -118,12 +150,15 @@ X-Source-Service: Security
 
 ### STF-01 personnel from Staff
 GET {{Maintenance.Api_HostAddress}}/api/staff?specialization=Road
+Authorization: Bearer {{token}}
 
 ### STF-02 overlapping assignments
 GET {{Maintenance.Api_HostAddress}}/api/interventions/2/conflicts
+Authorization: Bearer {{token}}
 
 ### TRP-01 routes and schedules
 GET {{Maintenance.Api_HostAddress}}/api/transit/routes?street=King%20Street
+Authorization: Bearer {{token}}
 
 ### TRP-03 route change from Public Transport
 POST {{Maintenance.Api_HostAddress}}/api/transit/diversions
@@ -135,15 +170,19 @@ X-Source-Service: Public Transport
 
 ### TEC-03 switch a mock service off (to test failures) / on
 PUT {{Maintenance.Api_HostAddress}}/api/mock-services/Budget/availability
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "available": false }
 
 ### TEC-04 failed exchanges / retry
 GET {{Maintenance.Api_HostAddress}}/api/exchanges?status=Failed
+Authorization: Bearer {{token}}
 
 ### TEC-04 retry exchange 2
 POST {{Maintenance.Api_HostAddress}}/api/exchanges/2/retry
+Authorization: Bearer {{token}}
 
 ### TEC-05 audit history
 GET {{Maintenance.Api_HostAddress}}/api/audit?entityType=Intervention&entityId=1
+Authorization: Bearer {{token}}

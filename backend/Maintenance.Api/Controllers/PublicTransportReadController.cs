@@ -1,10 +1,15 @@
 using Maintenance.Api.Integration;
+using Maintenance.Api.Auth;
+using Maintenance.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Maintenance.Api.Controllers;
 
 /// <summary>Live public read operations from Public Transport.</summary>
 [ApiController]
+[Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
+[Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
 [Route("api/transit/live")]
 public sealed class PublicTransportReadController(PublicTransportReadClient transport) : ControllerBase
 {

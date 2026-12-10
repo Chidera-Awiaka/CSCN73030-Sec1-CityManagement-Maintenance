@@ -11,4 +11,9 @@
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" Version="9.0.6" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- TEC-01 roles and permission rules. -->
+    <ProjectReference Include="..\..\src\services\Maintenance.Security\Maintenance.Security.csproj" />
+  </ItemGroup>
+
 </Project>

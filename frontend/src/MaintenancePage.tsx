@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { can } from "./auth";
 import CreateInterventionForm from "./CreateInterventionForm";
 import PropertyPanel from "./PropertyPanel";
 import InterventionExtrasPanel from "./InterventionExtrasPanel";
@@ -95,7 +96,7 @@ function MaintenancePage() {
 
   // MNT-03
   const updatePriority = async (id: number, priority: string) => {
-    await fetch(`${API_BASE}/interventions/${id}/priority`, {
+    const response = await fetch(`${API_BASE}/interventions/${id}/priority`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
@@ -105,6 +106,11 @@ function MaintenancePage() {
         priority: priority,
       }),
     });
+
+    // TEC-01: only managers may change priority (403 otherwise).
+    if (!response.ok) {
+      alert(await errorMessage(response));
+    }
 
     loadInterventions();
   };
@@ -299,6 +305,8 @@ function MaintenancePage() {
 
           <select
             value={intervention.priority}
+            disabled={!can("UpdatePriority")}
+            title={can("UpdatePriority") ? undefined : "Only a Maintenance manager can change priority."}
             onChange={(event) =>
               updatePriority(intervention.id, event.target.value)
             }
@@ -457,7 +465,7 @@ function MaintenancePage() {
           )}
 
           {/* MNT-08: close the intervention */}
-          <CloseInterventionPanel intervention={intervention} onClosed={loadInterventions} />
+          {can("CloseIntervention") && <CloseInterventionPanel intervention={intervention} onClosed={loadInterventions} />}
 
           {/* REG-01 / REG-02: search the Property Registry and link properties */}
           <PropertyPanel interventionId={intervention.id} onChanged={loadInterventions} />

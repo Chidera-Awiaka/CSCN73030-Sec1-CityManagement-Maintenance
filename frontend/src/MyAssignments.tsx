@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { API_BASE, type Intervention } from "./api";
+import CloseInterventionPanel from "./CloseInterventionPanel";
 
 /** Technicians available for assignment (same sample list as MNT-05). */
 const TECHNICIANS = [
@@ -15,9 +16,19 @@ const formatDate = (value?: string | null) =>
  * MNT-06: a technician's personal list of assigned interventions.
  * Shows location, planned dates, instructions and priority.
  */
-function MyAssignments({ refreshKey }: { refreshKey: number }) {
-  const [technicianId, setTechnicianId] = useState("101");
+function MyAssignments({
+  refreshKey,
+  lockedTechnicianId,
+  canClose = false,
+}: {
+  refreshKey: number;
+  /** TEC-01: a signed-in technician only sees their own work. */
+  lockedTechnicianId?: number | null;
+  canClose?: boolean;
+}) {
+  const [technicianId, setTechnicianId] = useState(String(lockedTechnicianId ?? 101));
   const [staff, setStaff] = useState<{ staffNumber: string; displayName: string }[]>([]);
+  const [reload, setReload] = useState(0);
   const [items, setItems] = useState<Intervention[]>([]);
   const [error, setError] = useState("");
 
@@ -34,7 +45,7 @@ function MyAssignments({ refreshKey }: { refreshKey: number }) {
       setItems(await response.json());
     };
     load();
-  }, [technicianId, refreshKey]);
+  }, [technicianId, refreshKey, reload]);
 
   useEffect(() => {
     async function loadStaff() {
@@ -59,7 +70,7 @@ function MyAssignments({ refreshKey }: { refreshKey: number }) {
   return (
     <div style={{ border: "1px solid #ccc", padding: "20px", marginBottom: "20px" }}>
       <h2>My Assigned Interventions</h2>
-      <label>
+      {lockedTechnicianId == null && <label>
         Technician{" "}
         <select value={technicianId} onChange={(e) => setTechnicianId(e.target.value)}>
           <optgroup label="Maintenance staff">
@@ -71,7 +82,7 @@ function MyAssignments({ refreshKey }: { refreshKey: number }) {
           ))}
           </optgroup>
         </select>
-      </label>
+      </label>}
 
       {error && <p style={{ color: "red" }}>{error}</p>}
       {!error && items.length === 0 && <p>No open interventions are assigned to you.</p>}
@@ -86,6 +97,7 @@ function MyAssignments({ refreshKey }: { refreshKey: number }) {
             Planned: {formatDate(i.plannedStartDate)} → {formatDate(i.plannedEndDate)}
             <br />
             Instructions: {i.instructions || "None"}
+            {canClose && <CloseInterventionPanel intervention={i} onClosed={() => setReload((r) => r + 1)} />}
           </li>
         ))}
       </ul>

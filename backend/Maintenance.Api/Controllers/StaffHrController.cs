@@ -1,4 +1,7 @@
 using System.Net;
+using Maintenance.Api.Auth;
+using Maintenance.Security;
+using Microsoft.AspNetCore.Authorization;
 using Maintenance.Api.Integration;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,6 +9,8 @@ namespace Maintenance.Api.Controllers;
 
 /// <summary>Read-only Staff/HR integration. Staff numbers remain strings; Maintenance's mock IDs remain separate.</summary>
 [ApiController]
+[Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
+[Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
 [Route("api/staff/hr")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class StaffHrController(StaffHrClient client) : ControllerBase

@@ -1,3 +1,6 @@
+using Maintenance.Api.Auth;
+using Maintenance.Security;
+using Microsoft.AspNetCore.Authorization;
 using Maintenance.Api.DTOs;
 using Maintenance.Api.Infrastructure;
 using Maintenance.Api.Models;
@@ -11,6 +14,7 @@ namespace Maintenance.Api.Controllers;
 /// BUD-04 is enforced on the intervention status endpoint.
 /// </summary>
 [ApiController]
+[Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
 public class BudgetController : ControllerBase
 {
     private readonly BudgetService _service;
@@ -25,7 +29,11 @@ public class BudgetController : ControllerBase
         _policy = policy;
     }
 
-    /// <summary>Saves the repair, material, and equipment cost estimate (BUD-01).</summary>
+    /// <summary>Enters the cost estimate: repair, material and equipment; total calculated (BUD-01).</summary>
+    /// <param name="id">Intervention ID.</param>
+    /// <param name="request">Repair, material and equipment costs.</param>
+    /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpPut("api/interventions/{id:int}/budget/estimate")]
     public IActionResult Estimate(int id, CostEstimateDto request)
     {
@@ -33,7 +41,10 @@ public class BudgetController : ControllerBase
         return this.ToResult(outcome, Summary);
     }
 
-    /// <summary>Submits the estimate to Budget and returns its request reference (BUD-02).</summary>
+    /// <summary>Submits the estimate to Budget; status becomes Pending (BUD-02). 502 when Budget is unavailable (retry later).</summary>
+    /// <param name="id">Intervention ID.</param>
+    /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpPost("api/interventions/{id:int}/budget/submit")]
     public IActionResult Submit(int id)
     {
@@ -50,6 +61,7 @@ public class BudgetController : ControllerBase
     /// <param name="id">Maintenance intervention ID.</param>
     /// <param name="cancellation">Cancellation token for the Finance lookup.</param>
     /// <returns>The updated budget summary or the service error.</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpPost("api/interventions/{id:int}/budget/refresh")]
     public async Task<IActionResult> Refresh(int id, CancellationToken cancellation)
     {
@@ -57,7 +69,10 @@ public class BudgetController : ControllerBase
         return this.ToResult(outcome, Summary);
     }
 
-    /// <summary>Returns the cost comparison and approval policy for an intervention.</summary>
+    /// <summary>Budget summary for an intervention: estimate, status, reference, decision, comparison.</summary>
+    /// <param name="id">Intervention ID.</param>
+    /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("api/interventions/{id:int}/budget")]
     public IActionResult Get(int id)
     {
@@ -70,11 +85,20 @@ public class BudgetController : ControllerBase
         }));
     }
 
-    /// <summary>Compares estimated and actual intervention costs (BUD-05).</summary>
+    /// <summary>Estimated vs actual cost and the difference (BUD-05).</summary>
+    /// <param name="id">Intervention ID.</param>
+    /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("api/interventions/{id:int}/budget/comparison")]
     public IActionResult Compare(int id) => this.ToResult(_service.Compare(id));
 
-    /// <summary>Receives a decision delivered by the Budget service (BUD-03).</summary>
+    /// <summary>
+    /// Receives a decision from the Budget service (BUD-03). Requires header X-Source-Service: Budget.
+    /// 200 with the updated budget; { duplicate: true } when already received.
+    /// </summary>
+    /// <param name="request">Decision message sent by Budget.</param>
+    /// <returns>The HTTP result (status codes described above).</returns>
+    [AllowAnonymous] // called by a partner service (X-Source-Service)
     [HttpPost("api/budget/decisions")]
     public IActionResult ReceiveDecision(BudgetDecisionDto request)
     {
@@ -87,7 +111,9 @@ public class BudgetController : ControllerBase
         }));
     }
 
-    /// <summary>Returns the budget approval policy (BUD-04).</summary>
+    /// <summary>Budget policy (BUD-04 setting).</summary>
+    /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("api/budget/policy")]
     public IActionResult Policy() =>
         Ok(new { requireApprovalToStart = _policy.RequireApprovalToStart });

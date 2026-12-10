@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getSession } from "./auth";
 import { API_BASE, PRIORITIES, errorMessage } from "./api";
 
 /** Incident report received from E-services (ESV-01). */
@@ -32,7 +33,8 @@ function IncidentReportsPanel({
 }: IncidentReportsPanelProps) {
   const [reports, setReports] = useState<IncidentReport[]>([]);
   const [statusFilter, setStatusFilter] = useState("Pending");
-  const [reviewer, setReviewer] = useState("");
+  // TEC-01: default the reviewer to the signed-in user.
+  const [reviewer, setReviewer] = useState(getSession()?.user.displayName ?? "");
 
   const [priorities, setPriorities] = useState<Record<number, string>>({});
   const [reasons, setReasons] = useState<Record<number, string>>({});

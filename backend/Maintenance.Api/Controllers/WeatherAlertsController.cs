@@ -1,3 +1,6 @@
+using Maintenance.Api.Auth;
+using Maintenance.Security;
+using Microsoft.AspNetCore.Authorization;
 using Maintenance.Api.DTOs;
 using Maintenance.Api.Infrastructure;
 using Maintenance.Api.Models;
@@ -11,6 +14,7 @@ namespace Maintenance.Api.Controllers;
 /// ESV-03 receive / list, ESV-04 assess, ESV-05 act.
 /// </summary>
 [ApiController]
+[Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
 [Route("api/weather-alerts")]
 public class WeatherAlertsController : ControllerBase
 {
@@ -29,6 +33,7 @@ public class WeatherAlertsController : ControllerBase
     /// </summary>
     /// <param name="request">Alert message sent by E-services.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [AllowAnonymous] // called by a partner service (X-Source-Service)
     [HttpPost]
     public IActionResult Receive(IncomingWeatherAlertDto request)
     {
@@ -41,6 +46,7 @@ public class WeatherAlertsController : ControllerBase
     /// <summary>Lists alerts, newest first (ESV-03). Optional ?reviewStatus=Awaiting Review|Reviewed.</summary>
     /// <param name="reviewStatus">Awaiting Review or Reviewed.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ReviewExternalReports))]
     [HttpGet]
     public IActionResult GetAll([FromQuery] string? reviewStatus)
     {
@@ -53,6 +59,7 @@ public class WeatherAlertsController : ControllerBase
     /// <summary>Gets one alert with its assessments and actions.</summary>
     /// <param name="id">Weather alert ID.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ReviewExternalReports))]
     [HttpGet("{id:int}")]
     public IActionResult GetById(int id)
     {
@@ -64,6 +71,7 @@ public class WeatherAlertsController : ControllerBase
     /// <param name="id">Weather alert ID.</param>
     /// <param name="request">Decision, rationale and optional reviewer.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ReviewExternalReports))]
     [HttpPost("{id:int}/assessments")]
     public IActionResult Assess(int id, WeatherAssessmentDto request) =>
         this.ToResult(_service.Assess(id, request, RequestContext.Actor(Request)));
@@ -72,6 +80,7 @@ public class WeatherAlertsController : ControllerBase
     /// <param name="id">Weather alert ID.</param>
     /// <param name="request">New review status.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ReviewExternalReports))]
     [HttpPut("{id:int}/review-status")]
     public IActionResult SetReviewStatus(int id, WeatherReviewStatusDto request) =>
         this.ToResult(_service.SetReviewStatus(id, request?.ReviewStatus ?? "", RequestContext.Actor(Request)));
@@ -83,6 +92,7 @@ public class WeatherAlertsController : ControllerBase
     /// <param name="id">Weather alert ID.</param>
     /// <param name="request">Action type and its details.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ReviewExternalReports))]
     [HttpPost("{id:int}/actions")]
     public IActionResult TakeAction(int id, WeatherAlertActionDto request) =>
         this.ToResult(_service.TakeAction(id, request, RequestContext.Actor(Request)));

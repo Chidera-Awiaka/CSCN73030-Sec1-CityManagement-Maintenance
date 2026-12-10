@@ -1,3 +1,4 @@
+using Maintenance.Api.Auth;
 using Maintenance.Api.Integration;
 using Maintenance.Api.Models;
 using Maintenance.Api.Services;
@@ -40,6 +41,8 @@ builder.Services.AddOpenApi(options =>
         return Task.CompletedTask;
     });
 });
+
+builder.Services.AddMaintenanceAuth(builder.Configuration);
 
 // App Service provides persistent HOME storage; keep mutable JSON outside the deployed package.
 var dataDirectory = builder.Configuration["Maintenance:DataDirectory"];
@@ -202,6 +205,10 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("OpenApi:Enabl
 app.UseHttpsRedirection();
 app.UseDefaultFiles();
 app.UseStaticFiles();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapControllers();
 app.MapFallbackToFile("index.html");
 app.Run();

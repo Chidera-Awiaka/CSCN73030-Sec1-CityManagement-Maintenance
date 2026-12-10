@@ -1,9 +1,14 @@
 using Microsoft.AspNetCore.Mvc;
+using Maintenance.Api.Auth;
+using Maintenance.Security;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Maintenance.Api.Controllers;
 
 /// <summary>Discoverable Maintenance routes and partner integration progress.</summary>
 [ApiController]
+[Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
+[Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
 [Route("api/integrations")]
 public class IntegrationsController : ControllerBase
 {
