@@ -16,13 +16,15 @@ const formatDate = (value?: string | null) =>
  * Shows location, planned dates, instructions and priority.
  */
 function MyAssignments({ refreshKey }: { refreshKey: number }) {
-  const [technicianId, setTechnicianId] = useState(101);
+  const [technicianId, setTechnicianId] = useState("101");
+  const [staff, setStaff] = useState<{ staffNumber: string; displayName: string }[]>([]);
   const [items, setItems] = useState<Intervention[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
     const load = async () => {
-      const response = await fetch(`${API_BASE}/interventions/assigned/${technicianId}`);
+      const path = technicianId.startsWith("STF-") ? `staff/${encodeURIComponent(technicianId)}` : technicianId;
+      const response = await fetch(`${API_BASE}/interventions/assigned/${path}`);
       if (!response.ok) {
         setError(`Could not load assignments (HTTP ${response.status}).`);
         setItems([]);
@@ -34,15 +36,40 @@ function MyAssignments({ refreshKey }: { refreshKey: number }) {
     load();
   }, [technicianId, refreshKey]);
 
+  useEffect(() => {
+    async function loadStaff() {
+      try {
+        const all: { staffNumber: string; displayName: string }[] = [];
+        let total = 0;
+        let page = 1;
+        do {
+          const response = await fetch(`${API_BASE}/staff/hr?department=MNT&page=${page++}&pageSize=100`);
+          if (!response.ok) return;
+          const data = await response.json();
+          if (!Array.isArray(data.items) || !Number.isFinite(Number(data.total)) || (data.items.length === 0 && all.length < Number(data.total))) return;
+          all.push(...data.items);
+          total = Number(data.total);
+        } while (all.length < total);
+        setStaff(all);
+      } catch { /* Staff choices appear when the directory is reachable. */ }
+    }
+    void loadStaff();
+  }, []);
+
   return (
     <div style={{ border: "1px solid #ccc", padding: "20px", marginBottom: "20px" }}>
       <h2>My Assigned Interventions</h2>
       <label>
         Technician{" "}
-        <select value={technicianId} onChange={(e) => setTechnicianId(Number(e.target.value))}>
+        <select value={technicianId} onChange={(e) => setTechnicianId(e.target.value)}>
+          <optgroup label="Maintenance staff">
+            {staff.map(person => <option key={person.staffNumber} value={person.staffNumber}>{person.displayName} ({person.staffNumber})</option>)}
+          </optgroup>
+          <optgroup label="Demo technicians">
           {TECHNICIANS.map((t) => (
             <option key={t.id} value={t.id}>{t.name} ({t.id})</option>
           ))}
+          </optgroup>
         </select>
       </label>
 

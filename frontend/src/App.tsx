@@ -3,12 +3,14 @@ import IncidentReportsPanel from "./IncidentReportsPanel";
 import MaintenancePage from "./MaintenancePage";
 import OperationsPanel from "./OperationsPanel";
 import WeatherAlertsPanel from "./WeatherAlertsPanel";
+import IntegrationsPage from "./IntegrationsPage";
 
 const TABS = [
   { id: "incidents", label: "Incident Reports" },
   { id: "weather", label: "Weather Alerts" },
   { id: "interventions", label: "Interventions" },
   { id: "operations", label: "Operations" },
+  { id: "integrations", label: "Integrations" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -54,6 +56,9 @@ function App() {
         </div>
         <div hidden={tab !== "operations"}>
           <OperationsPanel refreshKey={refreshKey} />
+        </div>
+        <div hidden={tab !== "integrations"}>
+          <IntegrationsPage />
         </div>
       </main>
     </>

@@ -30,6 +30,9 @@ public class Intervention
     // MNT-05
     public int? AssignedTechnicianId { get; set; }
 
+    /// <summary>Full Staff/HR identifier. Older assignments use AssignedTechnicianId instead.</summary>
+    public string? AssignedStaffNumber { get; set; }
+
     public string? AssignedTechnicianName { get; set; }
 
     /// <summary>

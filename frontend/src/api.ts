@@ -1,6 +1,7 @@
 /** API URL: local override or the default backend launch profile. */
 export const API_BASE =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5164/api";
+  import.meta.env.VITE_API_BASE_URL ||
+  (window.location.hostname === "localhost" ? "http://localhost:5164/api" : `${window.location.origin}/api`);
 
 export type Intervention = {
   id: number;
@@ -17,6 +18,7 @@ export type Intervention = {
 
   // MNT-05
   assignedTechnicianId?: number;
+  assignedStaffNumber?: string | null;
   assignedTechnicianName?: string;
 
   // REG-02: external Property IDs linked to the intervention

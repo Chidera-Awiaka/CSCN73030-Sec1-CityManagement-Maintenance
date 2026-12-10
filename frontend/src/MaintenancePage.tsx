@@ -34,6 +34,37 @@ function MaintenancePage() {
 
   // MNT-05 technician selection
   const [technicians, setTechnicians] = useState<Record<number, string>>({});
+  const [staff, setStaff] = useState<{ staffNumber: string; displayName: string }[]>([]);
+  const [staffError, setStaffError] = useState("");
+  const [assignmentMessages, setAssignmentMessages] = useState<Record<number, string>>({});
+  const [assigning, setAssigning] = useState<number | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function loadStaff() {
+      try {
+        const people: { staffNumber: string; displayName: string }[] = [];
+        let page = 1;
+        let total = 0;
+        do {
+          const response = await fetch(`${API_BASE}/staff/hr?department=MNT&page=${page}&pageSize=100`, { signal: controller.signal });
+          if (!response.ok) throw new Error("Staff/HR is unavailable. Please try again.");
+          const result = await response.json();
+          if (!Array.isArray(result.items) || !Number.isFinite(Number(result.total))) throw new Error("Staff/HR returned an invalid directory.");
+          if (result.items.length === 0 && people.length < Number(result.total)) throw new Error("Staff/HR returned an incomplete directory.");
+          people.push(...result.items);
+          total = Number(result.total);
+          page++;
+        } while (people.length < total);
+        setStaff(people);
+        setStaffError("");
+      } catch (error) {
+        if (!controller.signal.aborted) setStaffError(error instanceof Error ? error.message : "Could not load Staff/HR.");
+      }
+    }
+    void loadStaff();
+    return () => controller.abort();
+  }, []);
 
   const loadInterventions = useCallback(async () => {
     const params = new URLSearchParams();
@@ -146,29 +177,34 @@ function MaintenancePage() {
       return;
     }
 
-    const [technicianId, technicianName] = technicianValue.split("|");
-
-    const response = await fetch(`${API_BASE}/interventions/${id}/assign`, {
+    setAssigning(id);
+    setAssignmentMessages(previous => ({ ...previous, [id]: "" }));
+    try {
+    const response = await fetch(`${API_BASE}/interventions/${id}/assign-staff`, {
       method: "PUT",
       headers: {
         "Content-Type": "application/json",
         "X-User-Id": CURRENT_USER,
       },
       body: JSON.stringify({
-        technicianId: Number(technicianId),
-        technicianName: technicianName,
+        staffNumber: technicianValue,
       }),
     });
 
     if (!response.ok) {
-      const message = await response.text();
-      alert(message || "Unable to assign technician.");
+      const message = await errorMessage(response);
+      setAssignmentMessages(previous => ({ ...previous, [id]: message }));
       return;
     }
 
-    alert("Technician assigned successfully." + (await overlapText(response)));
-
-    loadInterventions();
+    const warning = await overlapText(response);
+    await loadInterventions();
+    setAssignmentMessages(previous => ({ ...previous, [id]: "Technician assigned successfully." + warning }));
+    } catch {
+      setAssignmentMessages(previous => ({ ...previous, [id]: "Unable to assign technician. Check your connection and try again." }));
+    } finally {
+      setAssigning(null);
+    }
   };
 
   const clearFilters = () => {
@@ -390,29 +426,27 @@ function MaintenancePage() {
                 })
               }
             >
-              <option value="">Select technician</option>
+              <option value="">Select Maintenance technician</option>
 
-              <option value="101|Alex Technician">Alex Technician</option>
-
-              <option value="102|Sam Technician">Sam Technician</option>
-
-              <option value="103|Jordan Technician">Jordan Technician</option>
+              {staff.map(person => <option key={person.staffNumber} value={person.staffNumber}>{person.displayName} ({person.staffNumber})</option>)}
             </select>
 
-            <button onClick={() => assignTechnician(intervention.id)}>
-              Assign Technician
+            <button disabled={assigning !== null || staff.length === 0} onClick={() => assignTechnician(intervention.id)}>
+              {assigning === intervention.id ? "Assigning..." : "Assign Technician"}
             </button>
           </div>
+          {staffError && <p role="alert">{staffError}</p>}
+          {assignmentMessages[intervention.id] && <p role="status" style={{ whiteSpace: "pre-line" }}>{assignmentMessages[intervention.id]}</p>}
 
           <p>
             <strong>Assigned Technician:</strong>{" "}
             {intervention.assignedTechnicianName || "Not assigned"}
           </p>
 
-          {intervention.assignedTechnicianId && (
+          {(intervention.assignedStaffNumber || intervention.assignedTechnicianId) && (
             <p>
               <strong>Technician ID:</strong>{" "}
-              {intervention.assignedTechnicianId}
+              {intervention.assignedStaffNumber || intervention.assignedTechnicianId}
             </p>
           )}
 

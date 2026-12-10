@@ -69,6 +69,17 @@ public class RoadClosureDto
     public DateTime? PlannedEnd { get; set; }
     /// <summary>Services to notify. Defaults to E-services, Security and Public Transport.</summary>
     public List<string>? Services { get; set; }
+    /// <summary>Structured street address required when sending an active closure to live Public Transport.</summary>
+    public RoadClosureAddressDto? Address { get; set; }
+}
+
+/// <summary>Public Transport's road closure address.</summary>
+public class RoadClosureAddressDto
+{
+    public string StreetNumber { get; set; } = "";
+    public string StreetName { get; set; } = "";
+    public string City { get; set; } = "";
+    public string PostalCode { get; set; } = "";
 }
 
 /// <summary>Work-status update (SEC-03).</summary>

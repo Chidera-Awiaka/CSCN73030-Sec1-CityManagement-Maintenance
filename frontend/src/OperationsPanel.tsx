@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { call, formatDate, panelStyle } from "./api";
+import StaffHrPanel from "./StaffHrPanel";
 
 type Staff = { source: string; retrievedAt: string; specializations: string[]; personnel: { personnelId: number; name: string; specializations: string[] }[] };
 type Routes = {
@@ -26,6 +27,7 @@ function OperationsPanel({ refreshKey }: { refreshKey: number }) {
 
   const [specialization, setSpecialization] = useState("");
   const [staff, setStaff] = useState<Staff | null>(null);
+  const [demoError, setDemoError] = useState("");
 
   const [street, setStreet] = useState("");
   const [routes, setRoutes] = useState<Routes | null>(null);
@@ -45,7 +47,7 @@ function OperationsPanel({ refreshKey }: { refreshKey: number }) {
     if (tab === "Staff") {
       const r = await call<Staff>("GET", `/staff${specialization ? `?specialization=${encodeURIComponent(specialization)}` : ""}`);
       setStaff(r.ok ? r.data ?? null : null);
-      if (!r.ok) setError(`Staff data unavailable: ${r.error}`);
+      setDemoError(r.ok ? "" : `Demo staff unavailable: ${r.error}`);
     } else if (tab === "Transit") {
       const r = await call<Routes>("GET", `/transit/routes${street ? `?street=${encodeURIComponent(street)}` : ""}`);
       setRoutes(r.ok ? r.data ?? null : { available: false, source: "Public Transport", message: r.error });
@@ -103,23 +105,28 @@ function OperationsPanel({ refreshKey }: { refreshKey: number }) {
 
       {tab === "Staff" && (
         <div style={{ textAlign: "left" }}>
-          <p>
-            Specialization{" "}
-            <select value={specialization} onChange={(e) => setSpecialization(e.target.value)}>
-              <option value="">All</option>
-              {(staff?.specializations ?? []).map((s) => (
-                <option key={s}>{s}</option>
+          <StaffHrPanel />
+          <details className="history">
+            <summary>Demo technicians for Maintenance assignments</summary>
+            {demoError && <p role="alert">{demoError}</p>}
+            <p>
+              Specialization{" "}
+              <select value={specialization} onChange={(e) => setSpecialization(e.target.value)}>
+                <option value="">All</option>
+                {(staff?.specializations ?? []).map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>{" "}
+              {staff && <small>Source: {staff.source}, retrieved {formatDate(staff.retrievedAt)}</small>}
+            </p>
+            <ul>
+              {staff?.personnel.map((p) => (
+                <li key={p.personnelId}>
+                  {p.personnelId} - {p.name} ({p.specializations.join(", ")})
+                </li>
               ))}
-            </select>{" "}
-            {staff && <small>Source: {staff.source}, retrieved {formatDate(staff.retrievedAt)}</small>}
-          </p>
-          <ul>
-            {staff?.personnel.map((p) => (
-              <li key={p.personnelId}>
-                {p.personnelId} — {p.name} ({p.specializations.join(", ")})
-              </li>
-            ))}
-          </ul>
+            </ul>
+          </details>
         </div>
       )}
 
