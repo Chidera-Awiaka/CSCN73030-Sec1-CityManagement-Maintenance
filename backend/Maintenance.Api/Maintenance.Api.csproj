@@ -16,4 +16,10 @@
     <ProjectReference Include="..\..\src\services\Maintenance.Security\Maintenance.Security.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Local records and development credentials do not belong in deployment packages. -->
+    <Content Update="Data\**" CopyToPublishDirectory="Never" />
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
 </Project>
