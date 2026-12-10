@@ -5,6 +5,7 @@ import MaintenancePage from "./MaintenancePage";
 import MyAssignments from "./MyAssignments";
 import OperationsPanel from "./OperationsPanel";
 import WeatherAlertsPanel from "./WeatherAlertsPanel";
+import IntegrationsPage from "./IntegrationsPage";
 import { can, getSession, onSessionChange, roleLabel, signOut, type Session } from "./auth";
 
 /** Tabs and the TEC-01 permission each one needs. */
@@ -14,6 +15,7 @@ const TABS = [
   { id: "interventions", label: "Interventions", permission: "ViewAllInterventions" },
   { id: "mywork", label: "My Work", permission: "TechnicianOnly" },
   { id: "operations", label: "Operations", permission: "ViewOperations" },
+  { id: "integrations", label: "Integrations", permission: "ViewOperations" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -98,6 +100,11 @@ function App() {
         {can("ViewOperations") && (
           <div hidden={active !== "operations"}>
             <OperationsPanel refreshKey={refreshKey} />
+          </div>
+        )}
+        {can("ViewOperations") && (
+          <div hidden={active !== "integrations"}>
+            <IntegrationsPage />
           </div>
         )}
       </main>

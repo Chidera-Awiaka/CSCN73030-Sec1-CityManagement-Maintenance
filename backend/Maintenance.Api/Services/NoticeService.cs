@@ -76,11 +76,12 @@ public class NoticeService
             interventionId,
             closureStatus = status,
             location,
+            address = request.Address,
             plannedStart = start,
             plannedEnd = end,
             interventionStatus = intervention.Status
         };
-        var key = $"{interventionId}:{status}:{location}:{start:O}:{end:O}";
+        var key = $"{interventionId}:{status}:{location}:{start:O}:{end:O}:{JsonSerializer.Serialize(request.Address)}";
         var summary = $"{status} - {location}, {start:yyyy-MM-dd HH:mm}{(end is null ? "" : $" to {end:yyyy-MM-dd HH:mm}")}";
         return Send(NoticeRules.RoadClosure, "RoadClosureNotice", interventionId, key, summary, payload, services, actor);
     }

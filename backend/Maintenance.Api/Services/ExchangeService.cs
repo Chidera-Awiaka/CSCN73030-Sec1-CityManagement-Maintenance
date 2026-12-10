@@ -187,15 +187,53 @@ public class ExchangeService
         if (result.Success) Succeeded?.Invoke(exchange);
     }
 
-    private static ExternalCallResult SafeSend(IExternalServiceClient client, ExternalExchange exchange)
+   private ExternalCallResult SafeSend(IExternalServiceClient client, ExternalExchange exchange)
     {
         try
         {
+            if (exchange.UnconfirmedFinanceMarker is string marker)
+            {
+                if (client is not FinanceBudgetClient finance)
+                {
+                    return new ExternalCallResult(
+                        false, null, "Enable the live Budget client to check this request.");
+                }
+
+                var recovered = finance.Recover(marker);
+                if (recovered.Success)
+                {
+                    exchange.UnconfirmedFinanceMarker = null;
+                }
+
+                return recovered;
+            }
+
+            if (client is FinanceBudgetClient && exchange.Operation == "BudgetRequest")
+            {
+                var body = System.Text.Json.Nodes.JsonNode.Parse(exchange.PayloadJson)!.AsObject();
+                var newMarker = $"[MNT-{Guid.NewGuid():N}]";
+                body["financeMarker"] = newMarker;
+
+                // Save the marker before sending so a retry can look up the original request.
+                exchange.UnconfirmedFinanceMarker = newMarker;
+                _store.Save();
+
+                var result = client.Send(exchange.Operation, body.ToJsonString());
+
+                // The client returned a confirmed acceptance or validation rejection.
+                exchange.UnconfirmedFinanceMarker = null;
+                return result;
+            }
+
             return client.Send(exchange.Operation, exchange.PayloadJson);
         }
         catch (Exception ex)
         {
-            return new ExternalCallResult(false, null, ex.Message);
+            var message = exchange.UnconfirmedFinanceMarker is null
+                ? ex.Message
+                : $"Finance submission is unconfirmed. Retry checks for the original request. {ex.Message}";
+
+            return new ExternalCallResult(false, null, message);
         }
     }
 }

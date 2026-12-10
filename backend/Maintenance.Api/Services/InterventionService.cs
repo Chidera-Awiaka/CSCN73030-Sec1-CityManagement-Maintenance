@@ -89,7 +89,8 @@ public class InterventionService
         string? priority,
         string? location,
         string? status,
-        int? technicianId = null)
+        int? technicianId = null,
+        string? staffNumber = null)
     {
         lock (_lock)
         {
@@ -126,6 +127,9 @@ public class InterventionService
                 query = query.Where(x =>
                     x.AssignedTechnicianId == technicianId);
             }
+
+            if (!string.IsNullOrWhiteSpace(staffNumber))
+                query = query.Where(x => x.AssignedStaffNumber == staffNumber);
 
             return query
                 .OrderByDescending(x =>
@@ -349,7 +353,7 @@ public class InterventionService
     /// </summary>
     /// <param name="id">Intervention ID.</param>
     /// <param name="technicianId">
-    /// Technician ID supplied by the Staff service.
+    /// Numeric ID used by existing Maintenance assignments.
     /// </param>
     /// <param name="technicianName">
     /// Technician display name.
@@ -360,7 +364,12 @@ public class InterventionService
     public bool AssignTechnician(
         int id,
         int technicianId,
-        string technicianName)
+        string technicianName) => SaveAssignment(id, technicianId, null, technicianName);
+
+    public bool AssignStaff(int id, string staffNumber, string displayName) =>
+        SaveAssignment(id, null, staffNumber, displayName);
+
+    private bool SaveAssignment(int id, int? technicianId, string? staffNumber, string technicianName)
     {
         lock (_lock)
         {
@@ -373,8 +382,8 @@ public class InterventionService
                 return false;
             }
 
-            intervention.AssignedTechnicianId =
-                technicianId;
+            intervention.AssignedTechnicianId = technicianId;
+            intervention.AssignedStaffNumber = staffNumber;
 
             intervention.AssignedTechnicianName =
                 technicianName.Trim();
@@ -472,12 +481,18 @@ public class InterventionService
     /// <param name="technicianId">Technician ID (as assigned in MNT-05).</param>
     /// <param name="includeClosed">When false, Completed and Cancelled interventions are hidden.</param>
     /// <returns>The technician's interventions; empty when none are assigned.</returns>
-    public List<Intervention> GetAssignedTo(int technicianId, bool includeClosed = false)
+    public List<Intervention> GetAssignedTo(int technicianId, bool includeClosed = false) =>
+        AssignedWhere(x => x.AssignedTechnicianId == technicianId, includeClosed);
+
+    public List<Intervention> GetAssignedToStaff(string staffNumber, bool includeClosed = false) =>
+        AssignedWhere(x => x.AssignedStaffNumber == staffNumber, includeClosed);
+
+    private List<Intervention> AssignedWhere(Func<Intervention, bool> matches, bool includeClosed)
     {
         lock (_lock)
         {
             return _interventions
-                .Where(x => x.AssignedTechnicianId == technicianId)
+                .Where(matches)
                 .Where(x => includeClosed
                     || (x.Status != InterventionRules.CompletedStatus
                         && x.Status != InterventionRules.CancelledStatus))

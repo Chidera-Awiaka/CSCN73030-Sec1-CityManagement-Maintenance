@@ -9,7 +9,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Maintenance.Api.Controllers;
 
-/// <summary>Budget endpoints (BUD-01, BUD-02, BUD-03, BUD-05). BUD-04 is enforced on the status endpoint.</summary>
+/// <summary>
+/// Budget endpoints for estimates, funding requests, decisions, and cost comparisons.
+/// BUD-04 is enforced on the intervention status endpoint.
+/// </summary>
 [ApiController]
 [Authorize(Policy = AuthSetup.MaintenanceUserPolicy)]
 public class BudgetController : ControllerBase
@@ -18,8 +21,8 @@ public class BudgetController : ControllerBase
     private readonly BudgetPolicy _policy;
 
     /// <summary>Creates the controller.</summary>
-    /// <param name="service">Service that implements the operations.</param>
-    /// <param name="policy">BUD-04 setting.</param>
+    /// <param name="service">Service that implements budget operations.</param>
+    /// <param name="policy">Budget approval policy for starting work.</param>
     public BudgetController(BudgetService service, BudgetPolicy policy)
     {
         _service = service;
@@ -32,8 +35,11 @@ public class BudgetController : ControllerBase
     /// <returns>The HTTP result (status codes described above).</returns>
     [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpPut("api/interventions/{id:int}/budget/estimate")]
-    public IActionResult Estimate(int id, CostEstimateDto request) =>
-        this.ToResult(_service.Estimate(id, request, RequestContext.Actor(Request)), Summary);
+    public IActionResult Estimate(int id, CostEstimateDto request)
+    {
+        var outcome = _service.Estimate(id, request, RequestContext.Actor(Request));
+        return this.ToResult(outcome, Summary);
+    }
 
     /// <summary>Submits the estimate to Budget; status becomes Pending (BUD-02). 502 when Budget is unavailable (retry later).</summary>
     /// <param name="id">Intervention ID.</param>
@@ -43,7 +49,24 @@ public class BudgetController : ControllerBase
     public IActionResult Submit(int id)
     {
         var outcome = _service.Submit(id, RequestContext.Actor(Request));
-        return this.ToResult(outcome, i => Ok(new { alreadySubmitted = outcome.Duplicate, budget = SummaryOf(i) }));
+
+        return this.ToResult(outcome, i => Ok(new
+        {
+            alreadySubmitted = outcome.Duplicate,
+            budget = SummaryOf(i)
+        }));
+    }
+
+    /// <summary>Checks Finance for the latest decision on an existing funding request (BUD-03).</summary>
+    /// <param name="id">Maintenance intervention ID.</param>
+    /// <param name="cancellation">Cancellation token for the Finance lookup.</param>
+    /// <returns>The updated budget summary or the service error.</returns>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
+    [HttpPost("api/interventions/{id:int}/budget/refresh")]
+    public async Task<IActionResult> Refresh(int id, CancellationToken cancellation)
+    {
+        var outcome = await _service.RefreshAsync(id, cancellation);
+        return this.ToResult(outcome, Summary);
     }
 
     /// <summary>Budget summary for an intervention: estimate, status, reference, decision, comparison.</summary>
@@ -54,6 +77,7 @@ public class BudgetController : ControllerBase
     public IActionResult Get(int id)
     {
         var comparison = _service.Compare(id);
+
         return this.ToResult(comparison, c => Ok(new
         {
             comparison = c,
@@ -79,14 +103,20 @@ public class BudgetController : ControllerBase
     public IActionResult ReceiveDecision(BudgetDecisionDto request)
     {
         var outcome = _service.ReceiveDecision(request, RequestContext.SourceService(Request));
-        return this.ToResult(outcome, i => Ok(new { duplicate = outcome.Duplicate, budget = SummaryOf(i) }));
+
+        return this.ToResult(outcome, i => Ok(new
+        {
+            duplicate = outcome.Duplicate,
+            budget = SummaryOf(i)
+        }));
     }
 
     /// <summary>Budget policy (BUD-04 setting).</summary>
     /// <returns>The HTTP result (status codes described above).</returns>
     [Authorize(Policy = nameof(MaintenancePermission.ViewOperations))]
     [HttpGet("api/budget/policy")]
-    public IActionResult Policy() => Ok(new { requireApprovalToStart = _policy.RequireApprovalToStart });
+    public IActionResult Policy() =>
+        Ok(new { requireApprovalToStart = _policy.RequireApprovalToStart });
 
     private IActionResult Summary(Intervention i) => Ok(SummaryOf(i));
 

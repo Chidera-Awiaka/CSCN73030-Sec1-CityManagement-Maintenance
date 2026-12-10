@@ -28,7 +28,8 @@ public static class AssignmentConflicts
     /// <returns>Overlaps; empty when there are none or when dates / technician are missing.</returns>
     public static List<AssignmentConflict> For(IEnumerable<Intervention> all, Intervention target)
     {
-        if (target.AssignedTechnicianId is null || target.PlannedStartDate is null || target.PlannedEndDate is null)
+        if ((target.AssignedTechnicianId is null && target.AssignedStaffNumber is null)
+            || target.PlannedStartDate is null || target.PlannedEndDate is null)
             return new List<AssignmentConflict>();
 
         var start = target.PlannedStartDate.Value;
@@ -36,6 +37,7 @@ public static class AssignmentConflicts
         return all
             .Where(i => i.Id != target.Id
                 && i.AssignedTechnicianId == target.AssignedTechnicianId
+                && i.AssignedStaffNumber == target.AssignedStaffNumber
                 && i.Status is not (InterventionRules.CompletedStatus or InterventionRules.CancelledStatus)
                 && i.PlannedStartDate is not null && i.PlannedEndDate is not null
                 && i.PlannedStartDate < end && start < i.PlannedEndDate)

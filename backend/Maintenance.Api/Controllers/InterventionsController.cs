@@ -68,6 +68,7 @@ public class InterventionsController : ControllerBase
     /// <param name="location">Optional text the location must contain.</param>
     /// <param name="status">Optional exact operational status.</param>
     /// <param name="technicianId">Optional assigned technician ID (MNT-02 fix, GitHub #2).</param>
+    /// <param name="staffNumber">Optional full Staff/HR number.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
     [Authorize(Policy = nameof(MaintenancePermission.ViewAllInterventions))]
     [HttpGet]
@@ -75,14 +76,18 @@ public class InterventionsController : ControllerBase
         [FromQuery] string? priority,
         [FromQuery] string? location,
         [FromQuery] string? status,
-        [FromQuery] int? technicianId)
+        [FromQuery] int? technicianId,
+        [FromQuery] string? staffNumber = null)
     {
+        if (staffNumber is not null && (technicianId is not null || !StaffHrClient.ValidStaffNumber(staffNumber)))
+            return BadRequest(new { message = "Use either a numeric technician ID or a full Staff/HR number." });
         return Ok(
             _service.Filter(
                 priority,
                 location,
                 status,
-                technicianId
+                technicianId,
+                staffNumber
             )
         );
     }
@@ -292,14 +297,10 @@ public class InterventionsController : ControllerBase
     }
 
     /// <summary>
-    /// Assigns a technician to an intervention (MNT-05).
-    ///
-    /// In the final enterprise system, technician information
-    /// can come from the Staff service. Mock/sample technician
-    /// data may be used during development.
+    /// Assigns a numeric demo technician to an intervention (MNT-05).
     /// </summary>
     /// <param name="id">Intervention ID.</param>
-    /// <param name="request">Technician ID and name (from Staff).</param>
+    /// <param name="request">Numeric technician ID and display name.</param>
     /// <returns>The HTTP result (status codes described above).</returns>
     [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
     [HttpPut("{id:int}/assign")]
@@ -339,6 +340,46 @@ public class InterventionsController : ControllerBase
             message = "Technician assigned successfully.",
             overlaps = Overlaps(id)
         });
+    }
+
+    /// <summary>Assigns an employee from the live Staff/HR directory to a Maintenance intervention.</summary>
+    [Authorize(Policy = nameof(MaintenancePermission.ManageInterventions))]
+    [HttpPut("{id:int}/assign-staff")]
+    public async Task<IActionResult> AssignStaff(int id, AssignStaffDto request,
+        [FromServices] StaffHrClient staff, CancellationToken cancellation)
+    {
+        if (!StaffHrClient.ValidStaffNumber(request.StaffNumber))
+            return BadRequest(new { message = "Select a valid Staff/HR number." });
+        if (_service.GetById(id) is null)
+            return NotFound(new { message = "Intervention not found." });
+        if (!staff.IsConfigured)
+            return StatusCode(503, new { message = "The Staff/HR directory is not configured." });
+
+        StaffHrClient.Identity? person;
+        try
+        {
+            person = await staff.FindStaffAsync(request.StaffNumber, cancellation);
+        }
+        catch (OperationCanceledException) when (!cancellation.IsCancellationRequested)
+        {
+            return StatusCode(503, new { message = "Staff/HR timed out. Try assigning again." });
+        }
+        catch (HttpRequestException)
+        {
+            return StatusCode(503, new { message = "Could not verify the employee with Staff/HR. Try again." });
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return StatusCode(502, new { message = "Staff/HR returned an invalid employee profile." });
+        }
+        if (person is null)
+            return NotFound(new { message = "This employee was not found in Staff/HR. Refresh the directory." });
+
+        var name = person.DisplayName.Trim();
+        if (!_service.AssignStaff(id, person.StaffNumber, name))
+            return NotFound(new { message = "Intervention not found." });
+        Audit(id, AuditActions.TechnicianAssigned, $"{name} ({person.StaffNumber})");
+        return Ok(new { assignedStaffNumber = person.StaffNumber, assignedTechnicianName = name, overlaps = Overlaps(id) });
     }
 
     /// <summary>
@@ -454,6 +495,17 @@ public class InterventionsController : ControllerBase
         }
 
         return Ok(_service.GetAssignedTo(technicianId, includeClosed));
+    }
+
+    /// <summary>Lists Maintenance work assigned to a Staff/HR employee.</summary>
+    [Authorize(Policy = nameof(MaintenancePermission.ViewAllInterventions))]
+    [HttpGet("assigned/staff/{staffNumber}")]
+    [ProducesResponseType<List<Intervention>>(StatusCodes.Status200OK)]
+    public IActionResult GetStaffAssignments(string staffNumber, [FromQuery] bool includeClosed = false)
+    {
+        if (!StaffHrClient.ValidStaffNumber(staffNumber))
+            return BadRequest(new { message = "Use the full Staff/HR number." });
+        return Ok(_service.GetAssignedToStaff(staffNumber, includeClosed));
     }
 
     /// <summary>

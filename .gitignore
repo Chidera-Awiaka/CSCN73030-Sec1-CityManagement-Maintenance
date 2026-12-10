@@ -1,6 +1,7 @@
 # React / Node
 frontend/node_modules/
 frontend/dist/
+artifacts/
 
 # .NET
 **/bin/

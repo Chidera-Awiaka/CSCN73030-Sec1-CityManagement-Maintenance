@@ -6,3 +6,6 @@ public class AssignTechnicianDto
 
     public string TechnicianName { get; set; } = "";
 }
+
+/// <summary>Maintenance verifies the staff number and reads the display name from HR.</summary>
+public sealed record AssignStaffDto(string StaffNumber);
